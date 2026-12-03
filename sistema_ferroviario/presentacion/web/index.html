@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor de vía · Sistema ferroviario</title>
+  <link rel="stylesheet" href="/web/estilos.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script defer src="/web/grafica.js"></script>
+</head>
+<body>
+  <header><div class="cabecera"><span class="simbolo" aria-hidden="true">≋</span><div><strong>SISTEMA FERROVIARIO</strong><span>Ingeniería del Software · Grupo 3</span></div><span class="insignia">TTC / MONITOR</span></div></header>
+  <main>
+    <div class="titulo"><div><p class="antetitulo">SUPERVISIÓN DE VÍA</p><h1>Un minuto, toda la señal.</h1><p>Voltajes, ocupación e incidencias del dispositivo de vía.</p></div><span class="etiqueta">Ventana de 60 s</span></div>
+    <form id="consulta" class="panel">
+      <fieldset id="controles"><legend>Conexión y consulta</legend>
+        <div class="campos">
+          <div><label for="token">Token de acceso</label><input id="token" type="password" autocomplete="off" spellcheck="false" aria-describedby="ayuda-token"><small id="ayuda-token">Se guarda solo en esta sesión de la pestaña.</small></div>
+          <div><label for="dispositivo">Dispositivo</label><input id="dispositivo" value="TTC_4" required maxlength="200" spellcheck="false"></div>
+          <div><label for="minuto">Minuto (hora local)</label><input id="minuto" type="datetime-local" step="60" aria-describedby="zona"><small id="zona"></small></div>
+          <button type="submit" class="principal">Consultar gráfica</button>
+        </div>
+        <div class="barra"><div class="botones"><button type="button" id="anterior">← minuto anterior</button><button type="button" id="siguiente">minuto siguiente →</button><button type="button" id="ultimo">último minuto</button></div><label class="casilla"><input id="automatico" type="checkbox" checked> Actualizar cada 60 s</label></div>
+        <div class="preparacion"><div><strong>Preparar los datos</strong><small>Primero carga TTC_4.csv y después procesa. Cada paso puede tardar unos segundos.</small></div><div class="botones"><button type="button" id="cargar">1. Cargar CSV</button><button type="button" id="procesar">2. Procesar</button></div></div>
+      </fieldset>
+    </form>
+    <p id="mensaje" role="status" aria-live="polite">Introduce tu token para consultar o preparar los datos.</p>
+    <section class="panel" aria-labelledby="titulo-grafica">
+      <div class="encabezado"><div><p class="antetitulo">SEÑAL ELÉCTRICA</p><h2 id="titulo-grafica">Esperando una consulta</h2><p id="referencia">La gráfica y las tablas muestran horas UTC.</p></div><span id="resumen" class="etiqueta">Sin datos consultados</span></div>
+      <div class="lienzo"><canvas id="grafica" role="img" aria-label="Voltajes por receptor y canal, con ocupación e incidencias" aria-describedby="resumen detalle-ocupacion">Voltajes de los dos receptores en los canales a y b. Consulta también el resumen y las tablas inferiores.</canvas></div>
+      <div class="leyenda"><span><i class="libre"></i>LIBRE</span><span><i class="ocupado"></i>OCUPADO</span><span><i class="bloqueo"></i>Bloqueo prolongado</span><span><i class="salto"></i>Salto de frecuencia</span><span>│ Incidencia</span><span>┆ Predicción (trazo discontinuo)</span></div>
+      <p id="detalle-ocupacion" class="nota">El fondo representa el último estado observado, desde cada lectura hasta la siguiente. Antes de la primera lectura no se supone ningún estado.</p>
+      <p id="ocupacion" class="nota">Ocupación: sin lecturas.</p>
+    </section>
+    <div class="tablas">
+      <section class="panel" aria-labelledby="titulo-incidencias"><h2 id="titulo-incidencias">Incidencias <span id="total-incidencias" class="contador">0</span></h2><p class="nota ayuda-tabla">Desliza la tabla para ver todos los campos.</p><div class="tabla" tabindex="0" role="region" aria-label="Incidencias, tabla desplazable"><table><caption>Incidencias registradas en el minuto</caption><thead><tr><th scope="col">Tipo</th><th scope="col">Hora UTC</th><th scope="col">Descripción</th><th scope="col">Manual</th></tr></thead><tbody id="incidencias"><tr><td colspan="4">Sin incidencias consultadas.</td></tr></tbody></table></div></section>
+      <section class="panel" aria-labelledby="titulo-predicciones"><h2 id="titulo-predicciones">Predicciones <span id="total-predicciones" class="contador">0</span></h2><p class="nota">Incidencia esperada en los 120 s siguientes al instante de predicción.</p><div class="tabla"><table><caption>Predicciones del modelo GRU</caption><thead><tr><th scope="col">Tipo</th><th scope="col">Hora UTC</th></tr></thead><tbody id="predicciones"><tr><td colspan="2">Sin predicciones consultadas.</td></tr></tbody></table></div></section>
+    </div>
+    <footer>IS · P2 · G03 <span>Consulta por minuto · Modelo GRU</span></footer>
+  </main>
+</body>
+</html>

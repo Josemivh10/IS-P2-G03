@@ -14,10 +14,12 @@ Aquí se resuelven la autenticación, los códigos de estado y los errores.
 
 import logging
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from sistema_ferroviario.aplicacion.servicio_visualizacion import SinMediciones
@@ -55,6 +57,12 @@ def crear_app(
     autenticador: Autenticador,
 ) -> FastAPI:
     app = FastAPI(title="Sistema ferroviario - Grupo 3")
+
+    app.mount("/web", StaticFiles(directory=Path(__file__).parent / "web"), name="web")
+
+    @app.get("/", include_in_schema=False)
+    def inicio():
+        return RedirectResponse("/web/index.html")
 
     # --- Autenticación ---------------------------------------------------
 

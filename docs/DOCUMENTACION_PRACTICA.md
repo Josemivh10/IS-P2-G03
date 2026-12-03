@@ -5,7 +5,7 @@
 | Autor de esta parte | Desarrollador B (José Miguel): adaptación del dataset, módulo de ML e integración |
 | Entrega | 18/12/2026, 14:00 |
 | Diseño de partida | Repo de P1 `IS-P1-G03`: `UML/arquitectura_grupo3.puml` |
-| Estado | Código completo: las 19 clases de P1 y 250 tests (248 aprobados, 2 "no aplica") |
+| Estado | Código de las 19 clases de P1 e interfaz web; 259 tests (257 aprobados, 2 "no aplica") |
 
 ---
 
@@ -373,10 +373,134 @@ Tiene que reflejar todo lo de la sección 4. Al arquitecto se le envió por corr
 | Tests (248) y fallos documentados | Dev B | ✅ |
 | Actualizar el UML (`.puml` y `.mdj`) e imágenes | Arquitecto | ❌ |
 | Explicar el rediseño en el PowerPoint | Arquitecto | ❌ |
-| Interfaz web de la gráfica | Dev A | ❌ |
+| Interfaz web de la gráfica | Dev A | ✅ Implementada y verificada; capturas en `docs/capturas/` |
 | Avisar a los gestores suscritos (Observer) | Dev A | Opcional |
 | Pruebas independientes (cobertura, casos límite, servidor real) | Tester | ❌ |
 | Segunda versión con lo que encuentre el tester | Desarrolladores | ❌ |
 | Capturas del uso de la IA | Dev B | ❌ |
 | PowerPoint | Todos | ❌ |
 | Zip `IS-P2-G03` (PowerPoint + código), antes del 18/12 a las 14:00 | Todos | ❌ |
+
+---
+
+## 12. Interfaz de usuario
+
+### 12.1 Funcionalidad y alcance
+
+La interfaz se sirve desde la propia API en `/web/index.html`; `/` redirige a esa
+página. Los recursos estáticos son públicos y las rutas REST mantienen su
+autenticación. El único cambio de código Python está en presentación (`api.py`).
+No se modifican dominio, aplicación, infraestructura ni los contratos REST.
+
+HTML, CSS y JavaScript sin compilación ni frameworks; Chart.js **4.4.1** se carga
+desde el CDN indicado en el enunciado. Se necesita conexión al CDN para dibujar.
+El usuario introduce su token en un campo de contraseña: solo se conserva en
+`sessionStorage` y se envía en la cabecera `Authorization`, nunca en la URL.
+Borrar el campo borra también el token guardado.
+
+La consulta representa cuatro series (R1 y R2 de los canales a y b), fondo de
+ocupación, incidencias con líneas continuas y predicciones con líneas discontinuas
+y letra P. Los colores identifican el tipo. Las tablas incluyen descripción,
+hora y carácter manual de las incidencias; las predicciones advierten de una
+incidencia esperada en los 120 s siguientes. Los textos de la API se insertan
+como texto, sin interpretar HTML.
+
+El selector utiliza la **zona local del navegador** y envía UTC con `+00:00`.
+La gráfica y las tablas indican UTC explícitamente. Los botones permiten avanzar
+o retroceder un minuto o seguir el último disponible. La casilla consulta cada
+60 s: conserva el minuto histórico o sigue el último, según el modo seleccionado.
+No se solapan operaciones y los controles quedan desactivados mientras se espera.
+
+El fondo conserva el estado desde una lectura hasta la siguiente (o hasta el
+final del minuto); antes de la primera lectura queda sin color porque el contrato
+no incluye el estado previo. Los contadores de ocupación son lecturas, no segundos.
+Un minuto sin mediciones puede contener incidencias y sigue mostrándolas.
+
+### 12.2 Arranque y consulta del bloqueo real
+
+Con el entorno Python y las dependencias de `requirements.txt` instaladas:
+
+```powershell
+$env:SF_TOKENS = "<tu-token>:USR-1:usuario"
+.venv\Scripts\python -m sistema_ferroviario.servidor
+```
+
+Abrir <http://127.0.0.1:8000/>, introducir ese mismo token y dejar `TTC_4` como
+dispositivo. Pulsar **1. Cargar CSV** y después **2. Procesar**; cada operación
+puede tardar varios segundos. Se utilizan `TTC_4.csv` y el modelo ya existente
+`modelos/gru_incidencias.pt`.
+
+Para el bloqueo del **22/04/2025 a las 22:24 UTC**, en un navegador con zona
+`Europe/Madrid` hay que seleccionar **23/04/2025 a las 00:24** (horario de verano).
+En un navegador configurado en UTC, seleccionar 22/04/2025 a las 22:24.
+Comprobar el rótulo UTC de la gráfica después de consultar.
+
+### 12.3 Fallos encontrados y resolución
+
+| Situación | Resolución |
+|---|---|
+| Este checkout no tenía `.venv` y el lanzador `py` no encontraba Python | Crear `.venv` con el Python disponible e instalar las versiones de `requirements.txt`; sin modificar las dependencias del repositorio |
+| Descarga de PyTorch interrumpida por tiempo de espera | Reintentar la instalación con `--timeout 180` |
+| Una descarga de PyTorch llegó incompleta y pip rechazó su hash | Descargar de nuevo sin caché; comprobar el SHA-256 esperado e instalar la rueda local verificada |
+| Importación de la fixture como módulo suelto | Importar desde `tests.test_servidor`, porque `tests` es un paquete |
+| TestClient quedaba esperando en `socket.accept` del bucle de asyncio | Ejecutar las pruebas fuera del sandbox que bloqueaba el socket local; usar un temporal nuevo del proyecto por los permisos del temporal global |
+| El test móvil medía el canvas antes de que terminara de redimensionarse | Esperar al ancho final del canvas antes de comprobar el desbordamiento |
+| La tabla estrecha cortaba las palabras en móvil | Mantener columnas legibles y permitir desplazamiento horizontal dentro de la tabla, también con teclado |
+| `datetime-local` no incluye zona y la API rechaza instantes sin zona | Convertir desde hora local a ISO UTC con `+00:00` y mostrar ambas referencias |
+| La API puede responder 200 con un minuto vacío | Aviso explícito, series vacías y conservación de las incidencias/predicciones del minuto |
+| Una consulta fallida podría dejar visible una gráfica anterior | Limpiar gráfica y tablas y mostrar el error; 401 y 404 tienen mensajes específicos, 400 conserva `detalle` |
+| Fallo de red o del CDN | Mostrar el fallo en la página, incluido el caso de Chart.js no disponible |
+
+### 12.4 Uso de IA
+
+Se utilizó **Codex** para implementar la presentación y preparar las pruebas y
+esta documentación. No se modificaron las configuraciones del modelo ni se
+emplearon subagentes. El prompt de implementación es el texto completo aportado
+por el usuario, conservado en [prompts/interfaz_web.txt](prompts/interfaz_web.txt).
+Incluye las restricciones de capas, TDD, autenticación, contrato REST, diseño,
+pruebas, captura y commit. Las instrucciones adicionales del usuario sobre
+Todoist y Calendar no autorizan crear tareas automáticamente.
+
+La validación automática y las capturas se describen a continuación; no sustituyen
+la revisión del equipo para la entrega académica.
+
+### 12.5 Validación y capturas
+
+**TDD:** `tests/test_interfaz_web.py` se escribió antes de añadir la interfaz.
+Con el entorno operativo, el rojo fue **5 fallos y 4 aprobados**: faltaban `/`,
+HTML, JavaScript y CSS, mientras los casos 404 ya pasaban. Después de implementar,
+la suite completa dio **257 aprobados y 2 omitidos** (los dos casos «no aplica»
+preexistentes). Los 9 casos nuevos incluyen recursos públicos, autenticación de
+la API, CSS y tres variantes de intento de salir del directorio estático.
+
+Comando habitual:
+
+```powershell
+.venv\Scripts\python -m pytest -q
+```
+
+En esta ejecución se añadió `--basetemp=.venv/pytest-web-completa` para aislar
+los temporales y se ejecutó fuera del sandbox por el bloqueo de sockets locales.
+Starlette emite un aviso de deprecación de su integración con `httpx`; no afecta
+al resultado y no se cambiaron dependencias ajenas al alcance de presentación.
+
+Se comprobó además la interfaz con **Chrome sin ventana, Playwright, el CSV real
+y la GRU existente**: carga y procesamiento desde los botones; cuatro series
+con datos; bloqueo a las 22:24:21; conversión desde Madrid a UTC; token de sesión;
+minuto anterior/siguiente; actualización cada 60 s de histórico y último minuto;
+desactivación del refresco; minuto vacío; errores 400/401/404/500, fallo de red y
+CDN no disponible. Los errores HTTP y de red se simularon para comprobar sus
+mensajes. Se verificó el ancho de 375 px sin desbordamiento de página y sin
+excepciones JavaScript no controladas. Esta prueba de navegador se ejecutó como
+comprobación local adicional; no añade dependencias a la suite pytest.
+
+Capturas del **CSV real**, sin token visible, revisadas visualmente:
+
+- [Interfaz de escritorio para el PowerPoint](capturas/interfaz_web.png).
+- [Interfaz a 375 px](capturas/interfaz_web_movil.png).
+
+La captura de escritorio corresponde al minuto del bloqueo real: cuatro
+mediciones (dos por canal), una incidencia y ninguna predicción en ese minuto.
+La ausencia de predicciones en esa captura es el resultado de la API, no datos
+de demostración. Las imágenes están listas para el apartado «Interfaz de usuario»
+del PowerPoint; no había una presentación en este checkout para insertarlas.

@@ -1,0 +1,99 @@
+Contexto
+Práctica 2 de Ingeniería del Software (URJC), grupo 3. El repo IS-P2-G03 es un sistema ferroviario en Python con 4 capas: dominio, aplicación, infraestructura y presentación.
+
+El sistema lee las mediciones eléctricas del dispositivo de vía TTC_4 (fichero TTC_4.csv).
+Detecta y predice incidencias con un modelo GRU.
+Lo expone todo en una API REST con FastAPI (sistema_ferroviario/presentacion/api.py).
+Tu tarea: crear la interfaz de usuario web que muestra la gráfica de un minuto: voltajes, estado de ocupación, incidencias y predicciones. En el diseño de P1, el usuario consulta la gráfica cada minuto (diagrama de secuencia 2).
+
+Reglas
+No cambies nada del dominio, la aplicación ni la infraestructura. Solo tocas la capa de presentación.
+Los 248 tests que ya existen deben seguir pasando: .venv\Scripts\python -m pytest -q.
+TDD: escribe primero los tests de lo que añadas.
+Sin secretos en el código. El token lo escribe el usuario en la página y se guarda solo en sessionStorage.
+Código y comentarios en el estilo del repo: identificadores en español, como en el UML.
+Sin frameworks de frontend ni npm. Usa HTML, CSS y JavaScript sin compilar, más Chart.js 4.4.1 desde https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js.
+Qué construir
+1. Ficheros nuevos
+sistema_ferroviario/presentacion/web/
+├── index.html
+├── grafica.js
+└── estilos.css
+tests/test_interfaz_web.py
+2. Servir la página desde la misma API (evita problemas de CORS)
+En crear_app() de api.py, monta la carpeta web/ con fastapi.staticfiles.StaticFiles en la ruta /web. Añade también GET /, que redirige a /web/index.html.
+
+La página no pide token para cargarse. Las llamadas a la API sí lo piden, como hasta ahora.
+No cambies ninguna ruta que ya exista.
+3. La API que tienes que consumir (ya existe, no la cambies)
+GET /dispositivos/{id_dispositivo}/grafica?minuto=<ISO 8601 con zona>
+Cabecera: Authorization: Bearer <token>
+minuto es opcional. Sin él, devuelve el minuto de la última medición.
+Si lo envías, debe llevar zona horaria, por ejemplo 2025-04-22T22:24:00+00:00. Sin zona horaria devuelve 400.
+Respuesta 200:
+
+{
+  "minuto_referencia": "2025-04-22T22:24:00+00:00",
+  "mediciones": [
+    {"hora": "2025-04-22T22:24:21.123000+00:00", "canal": "a",
+     "voltaje_receptor1": 1.71, "voltaje_receptor2": 1.62, "estado": "LIBRE"}
+  ],
+  "incidencias": [
+    {"id_incidencia": "INC-BLOQUEO-...", "tipo": "BLOQUEO_PROLONGADO",
+     "timestamp": "...", "descripcion": "<segundos> s sin datos (de ... a ...)", "manual": false}
+  ],
+  "predicciones": [
+    {"id_prediccion": "PRED-SALTO_FRECUENCIA-...", "tipo": "SALTO_FRECUENCIA",
+     "timestamp_prediccion": "..."}
+  ]
+}
+Errores: el cuerpo siempre es {"detalle": "..."}.
+
+Código	Cuándo
+401	Sin token o token inválido
+404	Dispositivo inexistente, o dispositivo sin mediciones
+400	minuto mal formado
+Importante: la gráfica solo muestra datos después de cargar y procesar el CSV:
+
+POST /dispositivos/TTC_4/cargas con el cuerpo {"ruta_fichero": "TTC_4.csv"};
+POST /dispositivos/TTC_4/procesamiento.
+Pon en la página dos botones que hagan estas llamadas, con un aviso de que la carga tarda unos segundos.
+
+4. Qué muestra la página
+Campo del token (tipo password) y campo del dispositivo (por defecto TTC_4).
+Selector de minuto (datetime-local). Al enviarlo, conviértelo a UTC con +00:00. Añade los botones "← minuto anterior", "minuto siguiente →" y "último minuto" (este no envía minuto).
+Actualización automática cada 60 s, con una casilla para activarla o desactivarla. Es el bucle del diagrama de secuencia 2.
+Gráfica de líneas (Chart.js):
+eje X: hora dentro del minuto;
+eje Y: voltios;
+4 series: R1 canal a, R2 canal a, R1 canal b y R2 canal b.
+Estado de ocupación: franja o color de fondo (OCUPADO y LIBRE).
+Incidencias: marca vertical en su hora, con un color por tipo, y una tabla debajo (tipo, hora, descripción y si es manual).
+Predicciones: marca distinta de las incidencias y una tabla con el texto "incidencia esperada en los 120 s siguientes".
+Mensajes de error claros según el código: 401 "token no válido", 404 "sin datos para ese dispositivo o minuto" y 400 con el detalle que devuelve la API. Nunca un error silencioso: cada catch de JavaScript muestra el mensaje en la página.
+Diseño limpio, legible en móvil (ancho mínimo 375 px) y accesible: etiquetas en los campos y contraste suficiente.
+5. Tests (tests/test_interfaz_web.py), mínimo 6
+Usa el TestClient de FastAPI y la fixture de tests/test_servidor.py como modelo para montar la app.
+
+GET / redirige a /web/index.html.
+GET /web/index.html devuelve 200, es text/html y contiene el campo del token, el selector de minuto y el <canvas> de la gráfica.
+GET /web/grafica.js devuelve 200.
+La página se sirve sin token, pero GET /dispositivos/TTC_4/grafica sin token sigue dando 401.
+Un fichero que no existe en /web/ da 404.
+No se puede salir de la carpeta: GET /web/../servidor.py no devuelve código Python.
+Opcional, si da tiempo: un test E2E con Playwright que abre la página, pone el token, carga y procesa, y comprueba que se dibuja la gráfica.
+Cómo probarlo a mano
+$env:SF_TOKENS = "prueba-usuario:USR-1:usuario;prueba-gestor:GES-1:gestor"
+.venv\Scripts\python -m sistema_ferroviario.servidor
+Abre http://127.0.0.1:8000/ y escribe el token prueba-usuario.
+Pulsa Cargar CSV y después Procesar.
+Busca el minuto 2025-04-22 22:24 (UTC). Debe verse el bloqueo real de las 22:24:21.
+Cuando termines
+Pasa la suite completa: deben aprobar los 248 tests más los tuyos.
+Haz una captura de la página funcionando: va al PowerPoint (apartado "interfaz de usuario").
+En docs/DOCUMENTACION_PRACTICA.md, añade una sección "Interfaz de usuario" con:
+qué hace;
+cómo se arranca;
+qué fallos encontraste y cómo los resolviste;
+los prompts que usaste con la IA (lo pide el enunciado).
+Commit en español, por ejemplo: Interfaz web de la gráfica por minuto.

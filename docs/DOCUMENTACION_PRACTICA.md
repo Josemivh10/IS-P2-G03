@@ -2,14 +2,20 @@
 
 | Campo | Valor |
 |---|---|
-| Autor de esta parte | Desarrollador B (José Miguel): adaptación del dataset, módulo de ML e integración |
 | Entrega | 18/12/2026, 14:00 |
 | Diseño de partida | Repo de P1 `IS-P1-G03`: `UML/arquitectura_grupo3.puml` |
 | Estado | Código de las 19 clases de P1 e interfaz web; 259 tests (257 aprobados, 2 "no aplica") |
 
 ---
 
-## 0. Uso de IA generativa (punto 4 del enunciado)
+## Parte de Dev B (José Miguel)
+
+| Campo | Valor |
+|---|---|
+| Responsable | José Miguel, desarrollador B |
+| Aportación | Adaptación del dataset, módulo de ML e integración |
+
+### 0. Uso de IA generativa (punto 4 del enunciado)
 
 | Campo | Valor |
 |---|---|
@@ -20,7 +26,7 @@
 | Revisión humana | Cada cifra se comprueba con un script y cada clase con tests |
 | Capturas de pantalla | ❌ Pendiente: añadir una por bloque |
 
-### 0.1 Prompts
+#### 0.1 Prompts
 
 | # | Prompt (literal) | Resultado |
 |---|---|---|
@@ -38,7 +44,7 @@
 
 ---
 
-## 1. Entorno y librerías
+### 1. Entorno y librerías
 
 | Librería | Versión | Para qué |
 |---|---|---|
@@ -62,9 +68,9 @@ python -m venv .venv
 
 ---
 
-## 2. Dataset `TTC_4.csv`
+### 2. Dataset `TTC_4.csv`
 
-### 2.1 Estructura
+#### 2.1 Estructura
 
 | Dato | Valor |
 |---|---|
@@ -81,7 +87,7 @@ python -m venv .venv
 
 **Voltajes:** R1 cae cuando pasa un tren. R2 se mantiene estable en torno a 1,6 V.
 
-### 2.2 Problema con Excel
+#### 2.2 Problema con Excel
 
 Al abrir el CSV con Excel, la hora salía con +2 h (hora de Madrid), sin segundos y con los decimales perdidos.
 
@@ -89,7 +95,7 @@ Al abrir el CSV con Excel, la hora salía con +2 h (hora de Madrid), sin segundo
 - `TTC_4_real.xlsx`, importado con Power Query y comprobado celda a celda: 0 diferencias.
 - Regla del grupo: el CSV se lee siempre con código y nunca se guarda desde Excel.
 
-### 2.3 Anomalías
+#### 2.3 Anomalías
 
 | # | Anomalía | Casos | Decisión |
 |---|---|---|---|
@@ -101,7 +107,7 @@ Al abrir el CSV con Excel, la hora salía con +2 h (hora de Madrid), sin segundo
 
 ---
 
-## 3. Decisiones
+### 3. Decisiones
 
 | # | Decisión | Motivo |
 |---|---|---|
@@ -126,7 +132,7 @@ Al abrir el CSV con Excel, la hora salía con +2 h (hora de Madrid), sin segundo
 
 ---
 
-## 4. Rediseño respecto a P1
+### 4. Rediseño respecto a P1
 
 | Elemento | P1 | P2 | Motivo |
 |---|---|---|---|
@@ -156,7 +162,7 @@ Al abrir el CSV con Excel, la hora salía con +2 h (hora de Madrid), sin segundo
 
 ---
 
-## 5. Implementación (TDD)
+### 5. Implementación (TDD)
 
 En todas las clases se escribieron primero los tests y se vieron fallar por la razón correcta.
 
@@ -187,7 +193,7 @@ datos/                  manifiesto de los datos sintéticos. El CSV sintético n
 
 ---
 
-## 6. API REST
+### 6. API REST
 
 | Método | Ruta | Rol | Respuesta |
 |---|---|---|---|
@@ -216,16 +222,16 @@ Tests: al menos 6 por ruta (200/201, 401/403, 400, 404, 500 y el caso más arrie
 
 ---
 
-## 7. Etiquetado y datos sintéticos
+### 7. Etiquetado y datos sintéticos
 
-### 7.1 Reglas (`etiquetado.py`)
+#### 7.1 Reglas (`etiquetado.py`)
 
 | Incidencia | Regla | En `TTC_4.csv` |
 |---|---|---|
 | Salto de frecuencia | \|ΔV\| ≥ 0,5 V entre lecturas consecutivas del mismo canal y receptor | **267** (150 coinciden con la entrada o salida de un tren) |
 | Bloqueo prolongado | Más de 90 s sin ninguna lectura | **2** (97,6 s y 95,1 s, el 22/04) |
 
-### 7.2 Por qué 90 s
+#### 7.2 Por qué 90 s
 
 | Umbral | Huecos que lo superan | Valoración |
 |---|---|---|
@@ -233,7 +239,7 @@ Tests: al menos 6 por ruta (200/201, 401/403, 400, 404, 500 y el caso más arrie
 | 58 s | 34.503 | ❌ Marca como bloqueo el silencio normal de cada minuto |
 | **90 s** | **2** | ✅ 1,5 veces el latido (máximo 59,09 s), con 31 s de margen |
 
-### 7.3 Datos sintéticos (D14)
+#### 7.3 Datos sintéticos (D14)
 
 Con el corte 80/20, la prueba tenía **0 incidencias**. Por indicación del profesor se añadieron incidencias con la misma estructura que los datos reales.
 
@@ -263,9 +269,9 @@ Cada cambio queda registrado en `datos/TTC_4_sintetico_manifiesto.json`.
 
 ---
 
-## 8. Modelo de ML
+### 8. Modelo de ML
 
-### 8.1 Cómo se plantea
+#### 8.1 Cómo se plantea
 
 | Parámetro | Valor |
 |---|---|
@@ -276,7 +282,7 @@ Cada cambio queda registrado en `datos/TTC_4_sintetico_manifiesto.json`.
 | Etiqueta | 1 si ocurre la incidencia en los próximos 120 s |
 | Reparto | 80/20 temporal. La validación es el último 15 % del entrenamiento: con ella se eligen los umbrales y la parada. La prueba no se usa para decidir nada |
 
-### 8.2 Modelos
+#### 8.2 Modelos
 
 | | GRU (elegida) | Regresión logística (referencia) |
 |---|---|---|
@@ -286,7 +292,7 @@ Cada cambio queda registrado en `datos/TTC_4_sintetico_manifiesto.json`.
 
 **Por qué el bloqueo usa solo el silencio:** con la ventana completa, la PR-AUC en la prueba baja de 0,244 a 0,002. Con solo 30 bloqueos de entrenamiento, cualquier dato de más se memoriza.
 
-### 8.3 Resultados en la prueba
+#### 8.3 Resultados en la prueba
 
 | Clase | Modelo | Precisión | Recall | F1 | Falsas alarmas |
 |---|---|---|---|---|---|
@@ -307,7 +313,7 @@ Reproducible: `analisis/experimento_bloque3.py` → `resultados/bloque3.json` y 
 
 ---
 
-## 9. Integración y servidor
+### 9. Integración y servidor
 
 `ComponenteMachineLearning` implementa `IModuloMachineLearning`:
 
@@ -340,7 +346,7 @@ Variables opcionales: `SF_MODELO`, `SF_DIRECTORIO_DATOS`, `SF_DISPOSITIVOS`, `SF
 
 ---
 
-## 10. Fallos de testing y cómo se resolvieron
+### 10. Fallos de testing y cómo se resolvieron
 
 | # | Fallo | Causa | Solución |
 |---|---|---|---|
@@ -359,7 +365,7 @@ Variables opcionales: `SF_MODELO`, `SF_DIRECTORIO_DATOS`, `SF_DISPOSITIVOS`, `SF
 
 ---
 
-## 11. Pendiente y reparto
+## 11. Pendiente y reparto del grupo
 
 ### 11.1 Actualizar el UML de P1
 
@@ -383,9 +389,16 @@ Tiene que reflejar todo lo de la sección 4. Al arquitecto se le envió por corr
 
 ---
 
-## 12. Interfaz de usuario
+## Parte de Dev A (Marta)
 
-### 12.1 Funcionalidad y alcance
+| Campo | Valor |
+|---|---|
+| Responsable | Marta, desarrolladora A |
+| Aportación | Interfaz web de la gráfica por minuto, pruebas y capturas |
+
+### 12. Interfaz de usuario
+
+#### 12.1 Funcionalidad y alcance
 
 La interfaz se sirve desde la propia API en `/web/index.html`; `/` redirige a esa
 página. Los recursos estáticos son públicos y las rutas REST mantienen su
@@ -416,7 +429,7 @@ final del minuto); antes de la primera lectura queda sin color porque el contrat
 no incluye el estado previo. Los contadores de ocupación son lecturas, no segundos.
 Un minuto sin mediciones puede contener incidencias y sigue mostrándolas.
 
-### 12.2 Arranque y consulta del bloqueo real
+#### 12.2 Arranque y consulta del bloqueo real
 
 Con el entorno Python y las dependencias de `requirements.txt` instaladas:
 
@@ -435,7 +448,7 @@ Para el bloqueo del **22/04/2025 a las 22:24 UTC**, en un navegador con zona
 En un navegador configurado en UTC, seleccionar 22/04/2025 a las 22:24.
 Comprobar el rótulo UTC de la gráfica después de consultar.
 
-### 12.3 Fallos encontrados y resolución
+#### 12.3 Fallos encontrados y resolución
 
 | Situación | Resolución |
 |---|---|
@@ -451,20 +464,23 @@ Comprobar el rótulo UTC de la gráfica después de consultar.
 | Una consulta fallida podría dejar visible una gráfica anterior | Limpiar gráfica y tablas y mostrar el error; 401 y 404 tienen mensajes específicos, 400 conserva `detalle` |
 | Fallo de red o del CDN | Mostrar el fallo en la página, incluido el caso de Chart.js no disponible |
 
-### 12.4 Uso de IA
+#### 12.4 Uso de IA generativa (punto 4 del enunciado)
 
-Se utilizó **Codex** para implementar la presentación y preparar las pruebas y
-esta documentación. No se modificaron las configuraciones del modelo ni se
-emplearon subagentes. El prompt de implementación es el texto completo aportado
-por el usuario, conservado en [prompts/interfaz_web.txt](prompts/interfaz_web.txt).
-Incluye las restricciones de capas, TDD, autenticación, contrato REST, diseño,
-pruebas, captura y commit. Las instrucciones adicionales del usuario sobre
-Todoist y Calendar no autorizan crear tareas automáticamente.
+| Campo | Valor |
+|---|---|
+| Herramienta | Codex (aplicación de escritorio) |
+| Entrada | Especificación de la interfaz, contrato de la API y repositorio de P2 |
+| Aportación de la IA | Implementación web, pruebas, capturas y documentación |
+| Verificación | Suite pytest y prueba con Chrome, el CSV real y el modelo GRU existente |
+| Capturas de la interfaz | Escritorio y móvil, enlazadas en el apartado 12.5 |
 
-La validación automática y las capturas se describen a continuación; no sustituyen
-la revisión del equipo para la entrega académica.
+##### 12.4.1 Prompts
 
-### 12.5 Validación y capturas
+| # | Prompt (literal) | Resultado |
+|---|---|---|
+| 1 | [Especificación completa de la interfaz](prompts/interfaz_web.txt) | Interfaz web, pruebas, documentación y capturas |
+
+#### 12.5 Validación y capturas
 
 **TDD:** `tests/test_interfaz_web.py` se escribió antes de añadir la interfaz.
 Con el entorno operativo, el rojo fue **5 fallos y 4 aprobados**: faltaban `/`,

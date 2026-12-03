@@ -1,0 +1,237 @@
+{
+  "configuracion_ventanas": {
+    "paso_s": 10.0,
+    "lecturas_ventana": 40,
+    "horizonte_s": 120.0
+  },
+  "configuracion_entrenamiento": {
+    "semilla": 2026,
+    "oculto": 32,
+    "epocas": 30,
+    "tamano_lote": 512,
+    "tasa_aprendizaje": 0.001,
+    "paciencia": 5
+  },
+  "corte": "2025-04-24T00:30:47.094000+00:00",
+  "partes": {
+    "entrenamiento": {
+      "muestras": 139945,
+      "desde": "2025-04-04T22:09:50.000",
+      "hasta": "2025-04-21T03:48:20.000",
+      "SALTO_FRECUENCIA": 723,
+      "BLOQUEO_PROLONGADO": 288
+    },
+    "validacion": {
+      "muestras": 24697,
+      "desde": "2025-04-21T03:48:30.000",
+      "hasta": "2025-04-24T00:30:40.000",
+      "SALTO_FRECUENCIA": 126,
+      "BLOQUEO_PROLONGADO": 93
+    },
+    "prueba": {
+      "muestras": 41288,
+      "desde": "2025-04-24T00:30:50.000",
+      "hasta": "2025-04-28T19:22:50.000",
+      "SALTO_FRECUENCIA": 211,
+      "BLOQUEO_PROLONGADO": 96
+    }
+  },
+  "modelos": {
+    "regresion_logistica": {
+      "segundos_entrenamiento": 48.9,
+      "historial": null,
+      "clases": {
+        "SALTO_FRECUENCIA": {
+          "validacion": {
+            "umbral": 0.9139178395271301,
+            "positivos": 126,
+            "muestras": 24697,
+            "precision": 1.0,
+            "recall": 0.6190476190476191,
+            "f1": 0.7647058823529412,
+            "pr_auc": 0.6433626197108319,
+            "matriz": {
+              "vp": 78,
+              "fn": 48,
+              "fp": 0,
+              "vn": 24571
+            }
+          },
+          "prueba": {
+            "umbral": 0.9139178395271301,
+            "positivos": 211,
+            "muestras": 41288,
+            "precision": 0.7142857142857143,
+            "recall": 0.5450236966824644,
+            "f1": 0.6182795698924731,
+            "pr_auc": 0.5148716936388891,
+            "matriz": {
+              "vp": 115,
+              "fn": 96,
+              "fp": 46,
+              "vn": 41031
+            }
+          }
+        },
+        "BLOQUEO_PROLONGADO": {
+          "validacion": {
+            "umbral": 0.617480993270874,
+            "positivos": 93,
+            "muestras": 24697,
+            "precision": 1.0,
+            "recall": 0.25806451612903225,
+            "f1": 0.41025641025641024,
+            "pr_auc": 0.2667083593959266,
+            "matriz": {
+              "vp": 24,
+              "fn": 69,
+              "fp": 0,
+              "vn": 24604
+            }
+          },
+          "prueba": {
+            "umbral": 0.617480993270874,
+            "positivos": 96,
+            "muestras": 41288,
+            "precision": 0.8275862068965517,
+            "recall": 0.25,
+            "f1": 0.38400000000000006,
+            "pr_auc": 0.24410776758401193,
+            "matriz": {
+              "vp": 24,
+              "fn": 72,
+              "fp": 5,
+              "vn": 41187
+            }
+          }
+        }
+      },
+      "c_elegido": {
+        "SALTO_FRECUENCIA": 0.001,
+        "BLOQUEO_PROLONGADO": 1.0
+      }
+    },
+    "gru": {
+      "segundos_entrenamiento": 304.2,
+      "historial": [
+        {
+          "epoca": 1,
+          "perdida_entrenamiento": 1.2105242370600835,
+          "perdida_validacion": 1.3537671566009521
+        },
+        {
+          "epoca": 2,
+          "perdida_entrenamiento": 1.1341988103383522,
+          "perdida_validacion": 1.3043221235275269
+        },
+        {
+          "epoca": 3,
+          "perdida_entrenamiento": 1.112773086703634,
+          "perdida_validacion": 1.2796064615249634
+        },
+        {
+          "epoca": 4,
+          "perdida_entrenamiento": 1.1004287814185945,
+          "perdida_validacion": 1.2852715253829956
+        },
+        {
+          "epoca": 5,
+          "perdida_entrenamiento": 1.0880322730640468,
+          "perdida_validacion": 1.218907117843628
+        },
+        {
+          "epoca": 6,
+          "perdida_entrenamiento": 1.0846246469586884,
+          "perdida_validacion": 1.2654685974121094
+        },
+        {
+          "epoca": 7,
+          "perdida_entrenamiento": 1.0763444235208244,
+          "perdida_validacion": 1.2881019115447998
+        },
+        {
+          "epoca": 8,
+          "perdida_entrenamiento": 1.0664442903304083,
+          "perdida_validacion": 1.3249671459197998
+        },
+        {
+          "epoca": 9,
+          "perdida_entrenamiento": 1.0610633550875481,
+          "perdida_validacion": 1.2933424711227417
+        },
+        {
+          "epoca": 10,
+          "perdida_entrenamiento": 1.0533029194195735,
+          "perdida_validacion": 1.3083512783050537
+        }
+      ],
+      "clases": {
+        "SALTO_FRECUENCIA": {
+          "validacion": {
+            "umbral": 0.9801892042160034,
+            "positivos": 126,
+            "muestras": 24697,
+            "precision": 0.8282828282828283,
+            "recall": 0.6507936507936508,
+            "f1": 0.7288888888888889,
+            "pr_auc": 0.672202251082187,
+            "matriz": {
+              "vp": 82,
+              "fn": 44,
+              "fp": 17,
+              "vn": 24554
+            }
+          },
+          "prueba": {
+            "umbral": 0.9801892042160034,
+            "positivos": 211,
+            "muestras": 41288,
+            "precision": 0.9646017699115044,
+            "recall": 0.5165876777251185,
+            "f1": 0.6728395061728394,
+            "pr_auc": 0.5421156780411911,
+            "matriz": {
+              "vp": 109,
+              "fn": 102,
+              "fp": 4,
+              "vn": 41073
+            }
+          }
+        },
+        "BLOQUEO_PROLONGADO": {
+          "validacion": {
+            "umbral": 0.5745611786842346,
+            "positivos": 93,
+            "muestras": 24697,
+            "precision": 1.0,
+            "recall": 0.25806451612903225,
+            "f1": 0.41025641025641024,
+            "pr_auc": 0.2667083593959265,
+            "matriz": {
+              "vp": 24,
+              "fn": 69,
+              "fp": 0,
+              "vn": 24604
+            }
+          },
+          "prueba": {
+            "umbral": 0.5745611786842346,
+            "positivos": 96,
+            "muestras": 41288,
+            "precision": 0.8275862068965517,
+            "recall": 0.25,
+            "f1": 0.38400000000000006,
+            "pr_auc": 0.2441077675840119,
+            "matriz": {
+              "vp": 24,
+              "fn": 72,
+              "fp": 5,
+              "vn": 41187
+            }
+          }
+        }
+      },
+      "c_elegido": null
+    }
+  }
+}

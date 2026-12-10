@@ -530,16 +530,77 @@ Comprobar el rótulo UTC de la gráfica después de consultar.
 | Campo | Valor |
 |---|---|
 | Herramienta | Codex (aplicación de escritorio) |
+| Modelo | Implementación inicial: no consta el identificador exacto. Revisión de esta sección: GPT-6.2-Sol (`gpt-6.2-sol`). |
 | Entrada | Especificación de la interfaz, contrato de la API y repositorio de P2 |
 | Aportación de la IA | Implementación web, pruebas, capturas y documentación |
 | Verificación | Suite pytest y prueba con Chrome, el CSV real y el modelo GRU existente |
 | Capturas de la interfaz | Escritorio y móvil, enlazadas en el apartado 12.5 |
+| Capturas del uso de la IA | Pendientes de incorporar. Las capturas del apartado 12.5 muestran la interfaz. |
 
 ##### 12.4.1 Prompts
 
 | # | Prompt (literal) | Resultado |
 |---|---|---|
-| 1 | [Especificación completa de la interfaz](prompts/interfaz_web.txt) | Interfaz web, pruebas, documentación y capturas |
+| 1 | [Especificación completa de la interfaz, conservada literalmente](prompts/interfaz_web.txt) | Interfaz web, pruebas, documentación y capturas |
+| 2 | Revisión de la autoría y del uso de IA (texto completo abajo) | Se separaron las partes de Marta y José Miguel, cada una con su registro de IA. |
+| 3 | Revisión de la memoria de Dev A (texto completo abajo) | Se añadieron las justificaciones, se amplió el registro de IA y se simplificó la sección. |
+
+<details>
+<summary>Prompt 2 literal</summary>
+
+```text
+en Documentacion y prompts donde especificas la parte hecha por Dev A?  Quiero decir, Aparece Autor de esta parte desarrollador B y toda su parte pero luego no se encuentra una distincion clara de cuando pasa la parta de Dev A (Marta) y el uso de IA generativa hecha por codex, trata que haya una distincion clara de ambas partes y de que siga mas o menos su estructura
+```
+
+</details>
+
+<details>
+<summary>Prompt 3 literal</summary>
+
+```text
+Trabaja en el repositorio IS-P2-G03. Antes de nada, haz `git pull`.
+
+
+
+Tarea: completar mi parte (Dev A, Marta) en docs/DOCUMENTACION_PRACTICA.md. Es la memoria del grupo. Mi parte es la sección 12 ("Parte de Dev A").
+
+
+
+Reglas:
+
+- Toca SOLO la sección 12. No cambies nada de las partes de Dev B ni del arquitecto.
+- Escribe en castellano, claro y sencillo. Frases cortas. Nada de detalles muy técnicos que no sean importantes. Que no quede largo.
+- No inventes nada: cada dato tiene que salir del código de `sistema_ferroviario/presentacion/web/` o de lo que ya está escrito.
+
+Qué añadir:
+
+1. Una subsección nueva "12.6 Justificación de las decisiones". El profesor pide justificar por qué se ha hecho así y no de otra forma. Explica en pocas líneas, como tabla "Decisión | Por qué":
+   - HTML, CSS y JavaScript sin frameworks (sin React, sin compilación).
+   - Chart.js para la gráfica.
+   - La página la sirve la misma API (no hace falta otro servidor).
+   - El token se guarda solo durante la sesión y no va en la URL.
+   - La hora se elige en hora local y se envía en UTC.
+   - Actualización automática cada 60 s.
+   - Cómo se distinguen incidencias (línea continua) y predicciones (línea discontinua).
+2. En "12.4.1 Prompts": comprueba que están todos los prompts que se usaron con la IA, copiados literalmente, con su resultado. Añade también el prompt de esta tarea.
+3. En "12.4 Uso de IA": añade el modelo exacto que se usó, si se sabe, y una fila "Capturas del uso de la IA" con su estado.
+4. Si algún párrafo actual de la sección 12 es demasiado técnico, simplifícalo sin perder información importante.
+
+Prueba de que está bien:
+
+- `git diff` solo muestra cambios dentro de la sección 12.
+- Ninguna cifra ni nombre de archivo nuevo deja de existir en el repositorio.
+- La sección 12 sigue siendo corta y se entiende sin saber programar mucho.
+
+Al terminar, enséñame el resultado. Cuando te diga que está bien, súbelo desde mi cuenta, con solo este archivo:
+
+1. `git pull` (por si otro compañero ha subido algo mientras tanto)
+2. `git add docs/DOCUMENTACION_PRACTICA.md`
+3. `git commit -m "<mensaje corto en castellano>"`
+4. `git push`
+```
+
+</details>
 
 #### 12.5 Validación y capturas
 
@@ -556,10 +617,8 @@ Comando habitual:
 .venv\Scripts\python -m pytest -q
 ```
 
-En esta ejecución se añadió `--basetemp=.venv/pytest-web-completa` para aislar
-los temporales y se ejecutó fuera del sandbox por el bloqueo de sockets locales.
-Starlette emite un aviso de deprecación de su integración con `httpx`; no afecta
-al resultado y no se cambiaron dependencias ajenas al alcance de presentación.
+Durante la comprobación se usó una carpeta temporal del proyecto y se ejecutaron
+las pruebas fuera del entorno restringido para permitir las conexiones locales.
 
 Se comprobó además la interfaz con **Chrome sin ventana, Playwright, el CSV real
 y la GRU existente**: carga y procesamiento desde los botones; cuatro series
@@ -580,4 +639,16 @@ La captura de escritorio corresponde al minuto del bloqueo real: cuatro
 mediciones (dos por canal), una incidencia y ninguna predicción en ese minuto.
 La ausencia de predicciones en esa captura es el resultado de la API, no datos
 de demostración. Las imágenes están listas para el apartado «Interfaz de usuario»
-del PowerPoint; no había una presentación en este checkout para insertarlas.
+del PowerPoint.
+
+#### 12.6 Justificación de las decisiones
+
+| Decisión | Por qué |
+|---|---|
+| HTML, CSS y JavaScript sin frameworks ni compilación | La interfaz se abre directamente en el navegador. No requiere React ni un paso de compilación. |
+| Chart.js para la gráfica | Permite dibujar las cuatro series y consultar los valores al pasar sobre la gráfica. |
+| Servir la página desde la propia API | Basta con arrancar un servidor. La página y los datos se consultan desde la misma dirección. |
+| Guardar el token durante la sesión y enviarlo fuera de la URL | Evita volver a escribirlo al recargar y evita que aparezca en la dirección o en el historial de navegación. |
+| Elegir la hora local y enviar UTC | Se elige una hora familiar. UTC da a la API una referencia común para el mismo instante. |
+| Actualizar cada 60 s | Permite revisar la ventana de un minuto sin recargar la página. Se puede desactivar para consultar a mano. |
+| Línea continua para incidencias y discontinua para predicciones | El trazo separa los hechos registrados de las previsiones, incluso si comparten color. |

@@ -1,0 +1,867 @@
+@startuml DiagramaPaquetes
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam roundcorner 6
+skinparam shadowing false
+skinparam defaultFontName "sans-serif"
+skinparam defaultFontSize 11
+skinparam linetype ortho
+hide empty members
+
+skinparam package {
+  BackgroundColor<<Capa>> #F8FAFC
+  BorderColor<<Capa>> #334155
+  FontColor<<Capa>> #0F172A
+  FontSize<<Capa>> 13
+  FontStyle<<Capa>> bold
+}
+
+title Diagrama de Arquitectura Modular en 4 Capas - Sistema Ferroviario (Grupo 3)
+
+package "Capa Presentación" as Presentacion <<Capa>> #E8F0FE {
+  package "Visualización REST" as PkgVisPres #FFFFFF {
+    class VisualizacionController
+  }
+  package "Incidencias y Suscripciones REST" as PkgIncPres #FFFFFF {
+    class IncidenciasController
+    class RutaNoPermitida <<exception>>
+    IncidenciasController -[hidden]down-> RutaNoPermitida
+  }
+  package "Autenticación" as PkgAuthPres #FFFFFF {
+    class Autenticador
+    class Credencial <<dataType>>
+    enum Rol <<enumeration>>
+    Autenticador -[hidden]down-> Credencial
+    Credencial -[hidden]down-> Rol
+  }
+  note bottom of PkgVisPres
+    API REST con FastAPI (crear_app):
+    traduce HTTP a llamadas a los controladores
+    y comprueba el token Bearer con Autenticador
+  end note
+}
+
+package "Capa Aplicación" as Aplicacion <<Capa>> #FEF7E0 {
+  package "Visualización Gráfica" as PkgVisApp #FFFFFF {
+    class ServicioVisualizacion
+    class DatosGraficaMinuto <<dataType>>
+    class SinMediciones <<exception>>
+    ServicioVisualizacion -[hidden]down-> DatosGraficaMinuto
+    DatosGraficaMinuto -[hidden]down-> SinMediciones
+  }
+  package "Adquisición de Datos" as PkgAdqApp #FFFFFF {
+    class ServicioAdquisicionDatos
+    interface ILectorCSV <<interface>>
+    class ErrorFormatoCSV <<exception>>
+    ServicioAdquisicionDatos -[hidden]down-> ILectorCSV
+    ILectorCSV -[hidden]down-> ErrorFormatoCSV
+  }
+  package "Detección y Predicción" as PkgIncApp #FFFFFF {
+    class ServicioIncidencias
+    interface IModuloMachineLearning <<interface>>
+    ServicioIncidencias -[hidden]down-> IModuloMachineLearning
+  }
+  package "Gestión de Suscripciones" as PkgSuscApp #FFFFFF {
+    class ServicioSuscripciones
+  }
+}
+
+package "Capa Dominio" as Dominio <<Capa>> #E6F4EA {
+  package "Gestión de Dispositivos" as PkgRedDom #FFFFFF {
+    class ViaFerroviaria
+    class DispositivoVia
+    class MedicionElectrica
+    enum EstadoOcupacion <<enumeration>>
+    enum Canal <<enumeration>>
+    class DispositivoNoEncontrado <<exception>>
+    ViaFerroviaria -[hidden]down-> MedicionElectrica
+    MedicionElectrica -[hidden]down-> EstadoOcupacion
+    DispositivoVia -[hidden]down-> Canal
+    Canal -[hidden]down-> DispositivoNoEncontrado
+  }
+  package "Incidencias y Predicciones" as PkgIncDom #FFFFFF {
+    class Incidencia
+    class PrediccionIncidencia
+    enum TipoIncidencia <<enumeration>>
+    Incidencia -[hidden]down-> PrediccionIncidencia
+    PrediccionIncidencia -[hidden]down-> TipoIncidencia
+  }
+  package "Suscripciones" as PkgSuscDom #FFFFFF {
+    class Suscripcion
+    class SuscripcionNoEncontrada <<exception>>
+    Suscripcion -[hidden]down-> SuscripcionNoEncontrada
+  }
+}
+
+package "Capa Infraestructura" as Infraestructura <<Capa>> #F1F3F4 {
+  package "Lectura CSV" as PkgCsvInf #FFFFFF {
+    class AdaptadorLecturaCSV <<component>>
+  }
+  package "Machine Learning" as PkgMlInf #FFFFFF {
+    class ComponenteMachineLearning <<component>>
+    interface Predictor <<interface>>
+    class ClasificadorGRU
+    class ConfiguracionEntrenamiento <<dataType>>
+    class ConfiguracionVentanas <<dataType>>
+    class ConjuntoVentanas <<dataType>>
+    class SaltoEtiquetado <<dataType>>
+    class BloqueoEtiquetado <<dataType>>
+    ComponenteMachineLearning -[hidden]down-> ClasificadorGRU
+    ClasificadorGRU -[hidden]down-> ConfiguracionVentanas
+    ConfiguracionVentanas -[hidden]down-> SaltoEtiquetado
+    Predictor -[hidden]down-> ConfiguracionEntrenamiento
+    ConfiguracionEntrenamiento -[hidden]down-> ConjuntoVentanas
+    ConjuntoVentanas -[hidden]down-> BloqueoEtiquetado
+  }
+  package "Entrenamiento (offline)" as PkgEntInf #FFFFFF {
+    class ClasificadorLogistico
+    class ConfiguracionSintetica <<dataType>>
+    ClasificadorLogistico -[hidden]down-> ConfiguracionSintetica
+  }
+  note bottom of PkgEntInf
+    Solo se usan para entrenar y comparar modelos
+    (scripts de analisis/).
+    El sistema en ejecución no depende de ellas
+  end note
+  note bottom of PkgCsvInf
+    <b>servidor (arranque)</b>
+    Lee la configuración de variables de entorno
+    (SF_TOKENS, SF_MODELO, SF_DIRECTORIO_DATOS,
+    SF_DISPOSITIVOS), carga el modelo entrenado
+    y monta las 4 capas
+  end note
+}
+
+' Relaciones entre capas y módulos
+Presentacion ..> Aplicacion : <<use>>\nInvoca servicios de aplicación
+Aplicacion ..> Dominio : <<use>>\nManipula entidades del negocio
+
+AdaptadorLecturaCSV .up.|> ILectorCSV : <<realize>>\nLectura de CSV
+ComponenteMachineLearning .up.|> IModuloMachineLearning : <<realize>>\nInferencia ML
+PkgMlInf ..> Dominio : <<use>>\nMedicionElectrica, Incidencia,\nPrediccionIncidencia
+
+PkgVisPres ..> PkgVisApp : consulta datos de gráfica
+PkgIncPres ..> PkgAdqApp : coordina carga CSV
+PkgIncPres ..> PkgIncApp : gestiona detección y ML
+PkgIncPres ..> PkgSuscApp : gestiona suscripciones
+
+@enduml
+
+@startuml DiagramaClases
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+skinparam roundcorner 5
+skinparam shadowing false
+skinparam defaultFontName "sans-serif"
+skinparam defaultFontSize 11
+skinparam linetype ortho
+skinparam nodesep 18
+skinparam ranksep 32
+
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+  ArrowColor #1E293B
+}
+
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #64748B
+  FontSize 12
+  FontStyle bold
+}
+
+title Diagrama de Clases - Diseño actualizado en P2 (Grupo 3)
+
+note as NotaInmutabilidad
+  Los getX() se implementan como propiedades de solo lectura de Python;
+  las entidades del dominio son inmutables salvo DispositivoVia,
+  ViaFerroviaria y Suscripcion.
+end note
+
+' ================= ACTORES UML =================
+class Usuario <<actor>> #FEF08A
+class Gestor <<actor>> #FEF08A
+
+' ================= CAPA PRESENTACION =================
+package "Presentación" as Presentacion #E8F0FE {
+  class VisualizacionController {
+    - servicioVisualizacion: ServicioVisualizacion
+    + VisualizacionController(servicioVisualizacion: ServicioVisualizacion)
+    + obtenerDatosGrafica(idDispositivo: String,
+      minuto: DateTime [0..1]): Map<String, Object>
+  }
+
+  class IncidenciasController {
+    - servicioAdquisicion: ServicioAdquisicionDatos
+    - servicioIncidencias: ServicioIncidencias
+    - servicioSuscripciones: ServicioSuscripciones
+    - directorioDatos: String
+    + IncidenciasController(servicioAdquisicion, servicioIncidencias,
+      servicioSuscripciones, directorioDatos: String)
+    + cargarDatosCSV(idDispositivo: String, rutaFichero: String): int
+    + procesarDispositivo(idDispositivo: String): int
+    + publicarIncidencia(tipo: String, descripcion: String,
+      idUsuario: String, idDispositivo: String): String
+    + suscribirGestor(idGestor: String, tipoIncidencia: String): String
+    - resolverRuta(rutaFichero: String): String
+  }
+  note bottom of IncidenciasController
+    resolverRuta rechaza rutas fuera de directorioDatos
+    (.. o rutas absolutas).
+    La API REST toma idUsuario / idGestor del token (Credencial.idUsuario).
+  end note
+
+  class RutaNoPermitida <<exception>>
+
+  enum Rol <<enumeration>> {
+    USUARIO = "usuario"
+    GESTOR = "gestor"
+  }
+
+  class Credencial <<dataType>> {
+    + idUsuario: String
+    + rol: Rol
+  }
+
+  class Autenticador {
+    - tokens: Map<String, Credencial>
+    + Autenticador(tokens: Map<String, Credencial>)
+    + autenticar(token: String [0..1]): Credencial [0..1]
+  }
+  note bottom of Autenticador
+    Sin token válido: 401.
+    suscribirGestor solo para rol GESTOR: 403.
+    Las demás rutas, cualquier rol.
+  end note
+}
+
+' ================= CAPA APLICACION =================
+package "Aplicación" as Aplicacion #FEF7E0 {
+  class ServicioAdquisicionDatos {
+    - lectorCSV: ILectorCSV
+    - via: ViaFerroviaria
+    + ServicioAdquisicionDatos(lectorCSV: ILectorCSV, via: ViaFerroviaria)
+    + procesarFicheroCSV(idDispositivo: String, rutaFichero: String): int
+    - asociarMediciones(dispositivo: DispositivoVia,
+      mediciones: List<MedicionElectrica>): void
+  }
+
+  class ServicioIncidencias {
+    - moduloML: IModuloMachineLearning
+    - via: ViaFerroviaria
+    - generadorIds: () -> String
+    - reloj: () -> DateTime
+    + ServicioIncidencias(moduloML: IModuloMachineLearning,
+      via: ViaFerroviaria, generadorIds [0..1], reloj [0..1])
+    + procesarDispositivo(idDispositivo: String): int
+    + evaluarIncidencias(dispositivo: DispositivoVia): List<Incidencia>
+    + generarPredicciones(dispositivo: DispositivoVia): List<PrediccionIncidencia>
+    + publicarIncidenciaManual(tipo: String, descripcion: String,
+      idUsuario: String, idDispositivo: String): String
+  }
+  note bottom of ServicioIncidencias
+    procesarDispositivo: registra solo incidencias y predicciones
+    con id nuevo (procesar dos veces no duplica).
+    Devuelve cuántas registró.
+  end note
+
+  class ServicioSuscripciones {
+    - generadorIds: () -> String
+    + ServicioSuscripciones(generadorIds [0..1])
+    + registrarSuscripcion(idGestor: String, tipoIncidencia: String): String
+    + cancelarSuscripcion(idSuscripcion: String): boolean
+    + consultarSuscripcionesPorTipo(tipo: String): List<Suscripcion>
+    + consultarSuscripcionesPorGestor(idGestor: String): List<Suscripcion>
+  }
+
+  class ServicioVisualizacion {
+    - via: ViaFerroviaria
+    + ServicioVisualizacion(via: ViaFerroviaria)
+    + generarDatosGraficaMinuto(idDispositivo: String,
+      minuto: DateTime [0..1]): DatosGraficaMinuto
+  }
+  note bottom of ServicioVisualizacion
+    Si no se indica minuto, usa el de la última medición.
+    Lanza SinMediciones si no hay mediciones
+    y no se ha indicado minuto.
+  end note
+
+  interface ILectorCSV <<interface>> {
+    + leerMediciones(rutaFichero: String): List<MedicionElectrica>
+  }
+
+  class ErrorFormatoCSV <<exception>>
+  note bottom of ErrorFormatoCSV : El CSV no tiene el formato esperado;\nindica la línea.
+
+  interface IModuloMachineLearning <<interface>> {
+    + detectarIncidencias(mediciones: List<MedicionElectrica>): List<Incidencia>
+    + predecirIncidencias(mediciones: List<MedicionElectrica>): List<PrediccionIncidencia>
+  }
+
+  class DatosGraficaMinuto <<dataType>> {
+    + minutoReferencia: DateTime
+    + horas: List<DateTime>
+    + canales: List<Canal>
+    + voltajesReceptor1: List<double>
+    + voltajesReceptor2: List<double>
+    + estadosOcupacion: List<EstadoOcupacion>
+    + incidencias: List<Incidencia>
+    + predicciones: List<PrediccionIncidencia>
+  }
+  note bottom of DatosGraficaMinuto : Inmutable. Las 5 listas de mediciones\ntienen la misma longitud.
+
+  class SinMediciones <<exception>>
+}
+
+' ================= CAPA DOMINIO =================
+package "Dominio" as Dominio #E6F4EA {
+  class ViaFerroviaria {
+    - idVia: String
+    - nombre: String
+    + agregarDispositivo(dispositivo: DispositivoVia): void
+    + buscarDispositivo(idDispositivo: String): DispositivoVia
+    + obtenerDispositivos(): List<DispositivoVia>
+  }
+  note bottom of ViaFerroviaria
+    agregarDispositivo():
+    {distancia entre dispositivos consecutivos ∈ {200, 500} m (RF3.1);
+    id de dispositivo único}
+  end note
+
+  class DispositivoVia {
+    - idDispositivo: String
+    - posicionMetros: int
+    + agregarMedicion(medicion: MedicionElectrica): void
+    + registrarIncidencia(incidencia: Incidencia): void
+    + registrarPrediccion(prediccion: PrediccionIncidencia): void
+    + obtenerMediciones(): List<MedicionElectrica>
+    + obtenerIncidencias(): List<Incidencia>
+    + obtenerPredicciones(): List<PrediccionIncidencia>
+    + getIdDispositivo(): String
+    + getPosicionMetros(): int
+  }
+  note bottom of DispositivoVia
+    posicionMetros ≥ 0.
+    registrarIncidencia / registrarPrediccion
+    rechazan un id ya registrado.
+  end note
+
+  class MedicionElectrica {
+    - hora: DateTime
+    - canal: Canal
+    - voltajeReceptor1: double
+    - voltajeReceptor2: double
+    - estado: EstadoOcupacion
+    + getHora(): DateTime
+    + getCanal(): Canal
+    + getVoltajeReceptor1(): double
+    + getVoltajeReceptor2(): double
+    + getEstado(): EstadoOcupacion
+  }
+
+  class Incidencia {
+    - idIncidencia: String
+    - tipo: TipoIncidencia
+    - timestamp: DateTime
+    - descripcion: String
+    - idUsuarioPublicador: String [0..1]
+    + esPublicacionManual(): boolean
+    + getIdIncidencia(): String
+    + getTipo(): TipoIncidencia
+    + getTimestamp(): DateTime
+    + getDescripcion(): String
+    + getIdUsuarioPublicador(): String [0..1]
+  }
+  note bottom of Incidencia
+    idUsuarioPublicador es nulo si la detecta el ML
+    y tiene valor si la publica un usuario.
+  end note
+
+  class PrediccionIncidencia {
+    - idPrediccion: String
+    - tipo: TipoIncidencia
+    - timestampPrediccion: DateTime
+    + getIdPrediccion(): String
+    + getTipo(): TipoIncidencia
+    + getTimestampPrediccion(): DateTime
+  }
+  note bottom of PrediccionIncidencia
+    timestampPrediccion: instante del aviso;
+    la incidencia se espera en los 120 s siguientes.
+  end note
+
+  class Suscripcion {
+    - idSuscripcion: String
+    - idGestor: String
+    - tipo: TipoIncidencia
+    - activa: boolean
+    + activar(): void
+    + desactivar(): void
+    + isActiva(): boolean
+    + getIdSuscripcion(): String
+    + getIdGestor(): String
+    + getTipo(): TipoIncidencia
+  }
+
+  enum EstadoOcupacion <<enumeration>> {
+    OCUPADO = 0
+    LIBRE = 1
+  }
+
+  enum Canal <<enumeration>> {
+    A = "a"
+    B = "b"
+  }
+
+  enum TipoIncidencia <<enumeration>> {
+    BLOQUEO_PROLONGADO
+    SALTO_FRECUENCIA
+    --
+    + {static} desdeTexto(texto: String): TipoIncidencia
+  }
+
+  class DispositivoNoEncontrado <<exception>>
+  class SuscripcionNoEncontrada <<exception>>
+}
+
+' ================= CAPA INFRAESTRUCTURA =================
+package "Infraestructura" as Infraestructura #F1F3F4 {
+  class AdaptadorLecturaCSV <<component>> {
+    + leerMediciones(rutaFichero: String): List<MedicionElectrica>
+  }
+  note bottom of AdaptadorLecturaCSV
+    Agrupa las filas del CSV de InfluxDB
+    (status, voltageReceiver1, voltageReceiver2)
+    en una MedicionElectrica por instante y canal.
+  end note
+
+  class ComponenteMachineLearning <<component>> {
+    - predictor: Predictor
+    - umbrales: Map<String, double>
+    - configVentanas: ConfiguracionVentanas
+    + ComponenteMachineLearning(predictor: Predictor,
+      umbrales: Map<String, double>, configVentanas: ConfiguracionVentanas)
+    + detectarIncidencias(mediciones: List<MedicionElectrica>): List<Incidencia>
+    + predecirIncidencias(mediciones: List<MedicionElectrica>): List<PrediccionIncidencia>
+    + guardar(ruta: String, version: int = 1): void
+    + {static} cargar(ruta: String): ComponenteMachineLearning
+  }
+  note bottom of ComponenteMachineLearning
+    detectarIncidencias: salto si |ΔV| ≥ 0,5 V (mismo canal y receptor);
+    bloqueo si pasan > 90 s sin datos.
+    predecirIncidencias: cada 10 s toma las últimas 40 lecturas y pregunta
+    a la GRU si habrá incidencia en los próximos 120 s. Alertas seguidas
+    de un mismo tipo forman una sola predicción.
+    Ids deterministas (tipo + hora): procesar dos veces no duplica.
+    umbrales: claves "SALTO_FRECUENCIA" y "BLOQUEO_PROLONGADO".
+    cargar() lanza error si el fichero no existe o la versión no coincide.
+  end note
+
+  interface Predictor <<interface>> {
+    + predecir(conjunto: ConjuntoVentanas): double[][]
+  }
+
+  class ClasificadorGRU {
+    - config: ConfiguracionEntrenamiento
+    + ClasificadorGRU(config: ConfiguracionEntrenamiento [0..1])
+    + entrenar(entrenamiento: ConjuntoVentanas,
+      validacion: ConjuntoVentanas): List<Map>
+    + predecir(conjunto: ConjuntoVentanas): double[][]
+    + exportar(): Map
+    + {static} importar(datos: Map): ClasificadorGRU
+  }
+  note bottom of ClasificadorGRU
+    Red GRU (PyTorch).
+    La cabeza de saltos usa la memoria de la GRU y el silencio;
+    la de bloqueos, solo el silencio.
+  end note
+
+  class ConfiguracionEntrenamiento <<dataType>> {
+    + semilla: int = 2026
+    + oculto: int = 32
+    + epocas: int = 30
+    + tamanoLote: int = 512
+    + tasaAprendizaje: double = 0.001
+    + paciencia: int = 5
+  }
+
+  class ConfiguracionVentanas <<dataType>> {
+    + pasoS: double = 10
+    + lecturasVentana: int = 40
+    + horizonteS: double = 120
+  }
+
+  class ConjuntoVentanas <<dataType>> {
+    + lecturas: double[][]
+    + fin: int[]
+    + silencioS: double[]
+    + instantes: DateTime[]
+    + etiquetas: int[][]
+    + lecturasVentana: int
+    + ventanas(indices: int[]): double[][][]
+    + matrizPlana(): double[][]
+    + subconjunto(mascara: boolean[]): ConjuntoVentanas
+  }
+
+  class SaltoEtiquetado <<dataType>> {
+    + hora: DateTime
+    + canal: Canal
+    + receptor: int
+    + voltajeAnterior: double
+    + voltajeNuevo: double
+    + coincideCambioEstado: boolean
+    + deltaV(): double
+  }
+
+  class BloqueoEtiquetado <<dataType>> {
+    + desde: DateTime
+    + hasta: DateTime
+    + duracionS(): double
+  }
+  note bottom of BloqueoEtiquetado : {hasta ≥ desde}
+}
+
+package "Entrenamiento (offline)" as EntrenamientoOffline #E2E8F0 {
+  class ClasificadorLogistico {
+    + ClasificadorLogistico(semilla: int = 2026, valoresC: List<double>)
+    + entrenar(entrenamiento: ConjuntoVentanas,
+      validacion: ConjuntoVentanas [0..1]): void
+    + predecir(conjunto: ConjuntoVentanas): double[][]
+  }
+  note bottom of ClasificadorLogistico : Modelo de referencia con el que se comparó la GRU.
+
+  class ConfiguracionSintetica <<dataType>> {
+    + semilla: int = 2026
+    + bloqueosEntrenamiento: int = 30
+    + bloqueosPrueba: int = 8
+    + episodiosEntrenamiento: int = 8
+    + episodiosPrueba: int = 8
+    + fraccionEntrenamiento: double = 0.8
+    + margenCorte: Duration = 2 h
+  }
+  note bottom of ConfiguracionSintetica
+    Configura el generador de datos sintéticos:
+    borra ráfagas (bloqueos) y copia episodios reales de saltos.
+  end note
+}
+
+' ================= RELACIONES DE DOMINIO =================
+ViaFerroviaria "1" *-- "0..*" DispositivoVia : contiene
+DispositivoVia "1" *-- "0..*" MedicionElectrica : registra
+DispositivoVia "1" o-- "0..*" Incidencia : asocia
+DispositivoVia "1" o-- "0..*" PrediccionIncidencia : asocia
+
+MedicionElectrica --> "1" EstadoOcupacion : clasifica
+MedicionElectrica --> "1" Canal : canal
+Incidencia --> "1" TipoIncidencia : clasifica
+PrediccionIncidencia --> "1" TipoIncidencia : clasifica
+Suscripcion --> "1" TipoIncidencia : clasifica
+
+ViaFerroviaria ..> DispositivoNoEncontrado : <<throws>>
+
+' ================= RELACIONES DE APLICACION =================
+ILectorCSV .down.> ErrorFormatoCSV : <<throws>>
+
+ServicioSuscripciones .down.> Suscripcion : gestiona
+ServicioSuscripciones .down.> SuscripcionNoEncontrada : <<throws>>
+
+ServicioAdquisicionDatos .down.> ILectorCSV : utiliza
+ServicioAdquisicionDatos .down.> ViaFerroviaria : busca dispositivo
+ServicioAdquisicionDatos .down.> DispositivoVia : asocia mediciones
+ServicioAdquisicionDatos .down.> MedicionElectrica : asocia
+
+ServicioIncidencias .down.> IModuloMachineLearning : utiliza
+ServicioIncidencias .down.> ViaFerroviaria : busca dispositivo
+ServicioIncidencias .down.> DispositivoVia : registra incidencias/predicciones
+ServicioIncidencias .down.> Incidencia : crea
+ServicioIncidencias .down.> PrediccionIncidencia : registra
+
+ServicioVisualizacion .down.> ViaFerroviaria : busca dispositivo
+ServicioVisualizacion .down.> DispositivoVia : consulta mediciones/estados
+ServicioVisualizacion .down.> DatosGraficaMinuto : construye
+ServicioVisualizacion .down.> SinMediciones : <<throws>>
+
+' ================= RELACIONES DE PRESENTACION =================
+VisualizacionController .down.> ServicioVisualizacion : delega
+IncidenciasController .down.> ServicioAdquisicionDatos : delega
+IncidenciasController .down.> ServicioIncidencias : delega
+IncidenciasController .down.> ServicioSuscripciones : delega
+IncidenciasController .down.> RutaNoPermitida : <<throws>>
+
+Autenticador "1" o-- "0..*" Credencial
+Credencial --> "1" Rol
+
+Usuario .down.> Autenticador : se identifica (token Bearer)
+Gestor .down.> Autenticador : se identifica (token Bearer)
+Usuario .down.> VisualizacionController : consulta gráfica (HTTP/REST, con token)
+Usuario .down.> IncidenciasController : publica incidencia / carga CSV (HTTP/REST, con token)
+Gestor .down.> IncidenciasController : suscribe gestor (HTTP/REST, con token)
+
+' ================= INFRAESTRUCTURA E INVERSION DE DEPENDENCIAS =================
+AdaptadorLecturaCSV .up.|> ILectorCSV : implementa
+AdaptadorLecturaCSV .up.> ErrorFormatoCSV : <<throws>>
+AdaptadorLecturaCSV .up.> MedicionElectrica : crea
+
+ComponenteMachineLearning .up.|> IModuloMachineLearning : implementa
+ComponenteMachineLearning --> "1" Predictor
+ComponenteMachineLearning --> "1" ConfiguracionVentanas
+ComponenteMachineLearning ..> SaltoEtiquetado : usa
+ComponenteMachineLearning ..> BloqueoEtiquetado : usa
+ComponenteMachineLearning ..> ConjuntoVentanas : construye
+ComponenteMachineLearning .up.> Incidencia : crea
+ComponenteMachineLearning .up.> PrediccionIncidencia : crea
+
+ClasificadorGRU .up.|> Predictor : implementa
+ClasificadorGRU --> "1" ConfiguracionEntrenamiento
+
+ClasificadorLogistico .up.|> Predictor : implementa
+
+' Ayudas de disposición compacta (caben sin recorte en PlantUML por defecto)
+ServicioSuscripciones -[hidden]down-> ServicioVisualizacion
+ServicioVisualizacion -[hidden]down-> DatosGraficaMinuto
+DatosGraficaMinuto -[hidden]down-> SinMediciones
+SaltoEtiquetado -[hidden]down-> BloqueoEtiquetado
+ConfiguracionVentanas -[hidden]down-> ConjuntoVentanas
+ClasificadorGRU -[hidden]down-> ClasificadorLogistico
+ConfiguracionEntrenamiento -[hidden]down-> ConfiguracionSintetica
+
+@enduml
+
+@startuml DiagramaSecuenciaIngestaML
+!pragma layout smetana
+skinparam roundcorner 5
+skinparam shadowing false
+skinparam defaultFontName "sans-serif"
+skinparam defaultFontSize 11
+skinparam sequenceMessageAlign center
+skinparam linetype ortho
+autonumber
+
+title Diagrama de Secuencia 1: Carga de CSV y Análisis Automático mediante ML (Grupo 3)
+
+actor "Usuario" as Usuario
+control ":Autenticador" as Auth
+boundary ":IncidenciasController" as IncCtrl
+control ":ServicioAdquisicionDatos" as ServAdq
+entity ":ViaFerroviaria" as Via
+entity ":ILectorCSV" as LectorCSV
+entity "dispositivo:DispositivoVia" as DispVia
+control ":ServicioIncidencias" as ServInc
+entity ":IModuloMachineLearning" as ModuloML
+
+== 1. Carga de Fichero CSV (POST /dispositivos/TTC_4/cargas) ==
+
+note over Usuario, IncCtrl
+  API REST (FastAPI) comprueba la cabecera Authorization: Bearer <token>
+end note
+Usuario -> Auth : autenticar(token)
+activate Auth
+Auth --> Usuario : credencial
+deactivate Auth
+
+Usuario -> IncCtrl : cargarDatosCSV("TTC_4", "TTC_4.csv")
+activate IncCtrl
+
+IncCtrl -> IncCtrl : resolverRuta("TTC_4.csv")
+activate IncCtrl
+deactivate IncCtrl
+
+IncCtrl -> ServAdq : procesarFicheroCSV("TTC_4", ruta)
+activate ServAdq
+
+ServAdq -> Via : buscarDispositivo("TTC_4")
+activate Via
+Via --> ServAdq : dispositivo
+deactivate Via
+
+ServAdq -> LectorCSV : leerMediciones(ruta)
+activate LectorCSV
+LectorCSV --> ServAdq : mediciones
+deactivate LectorCSV
+
+ServAdq -> ServAdq : asociarMediciones(dispositivo, mediciones)
+activate ServAdq
+loop por cada medicion en mediciones
+  ServAdq -> DispVia : agregarMedicion(medicion)
+  activate DispVia
+  DispVia --> ServAdq
+  deactivate DispVia
+end
+deactivate ServAdq
+
+ServAdq --> IncCtrl : numeroMediciones
+deactivate ServAdq
+
+IncCtrl --> Usuario : 200 OK {mediciones_cargadas: numeroMediciones}
+deactivate IncCtrl
+
+== 2. Análisis Automático mediante ML (POST /dispositivos/TTC_4/procesamiento) ==
+
+Usuario -> Auth : autenticar(token)
+activate Auth
+Auth --> Usuario : credencial
+deactivate Auth
+
+Usuario -> IncCtrl : procesarDispositivo("TTC_4")
+activate IncCtrl
+
+IncCtrl -> ServInc : procesarDispositivo("TTC_4")
+activate ServInc
+
+ServInc -> Via : buscarDispositivo("TTC_4")
+activate Via
+Via --> ServInc : dispositivo
+deactivate Via
+
+ServInc -> ServInc : evaluarIncidencias(dispositivo)
+activate ServInc
+ServInc -> DispVia : obtenerMediciones()
+activate DispVia
+DispVia --> ServInc : mediciones
+deactivate DispVia
+ServInc -> ModuloML : detectarIncidencias(mediciones)
+activate ModuloML
+ModuloML --> ServInc : incidencias
+deactivate ModuloML
+deactivate ServInc
+
+ServInc -> ServInc : generarPredicciones(dispositivo)
+activate ServInc
+ServInc -> DispVia : obtenerMediciones()
+activate DispVia
+DispVia --> ServInc : mediciones
+deactivate DispVia
+ServInc -> ModuloML : predecirIncidencias(mediciones)
+activate ModuloML
+ModuloML --> ServInc : predicciones
+deactivate ModuloML
+deactivate ServInc
+
+ServInc -> DispVia : obtenerIncidencias()
+activate DispVia
+DispVia --> ServInc : incidenciasExistentes
+deactivate DispVia
+
+ServInc -> DispVia : obtenerPredicciones()
+activate DispVia
+DispVia --> ServInc : prediccionesExistentes
+deactivate DispVia
+
+note right of ServInc
+  Filtra incidencias y predicciones
+  cuyo id aún no está registrado
+end note
+
+opt incidencias nuevas
+  loop por cada incidencia nueva
+    ServInc -> DispVia : registrarIncidencia(incidencia)
+    activate DispVia
+    DispVia --> ServInc
+    deactivate DispVia
+  end
+end
+
+opt predicciones nuevas
+  loop por cada prediccion nueva
+    ServInc -> DispVia : registrarPrediccion(prediccion)
+    activate DispVia
+    DispVia --> ServInc
+    deactivate DispVia
+  end
+end
+
+ServInc --> IncCtrl : totalNuevas
+deactivate ServInc
+
+IncCtrl --> Usuario : 200 OK {registradas: totalNuevas}
+deactivate IncCtrl
+
+note across
+  <b>Errores gestionados por la API REST (FastAPI):</b>
+  • Sin token o token no válido → 401 Unauthorized
+  • Ruta fuera de directorioDatos (RutaNoPermitida) → 400 Bad Request
+  • CSV con formato erróneo (ErrorFormatoCSV) → 400 Bad Request
+  • Dispositivo inexistente (DispositivoNoEncontrado) → 404 Not Found
+  • Fichero inexistente (FileNotFoundError) → 404 Not Found
+end note
+
+@enduml
+
+@startuml DiagramaSecuenciaVisualizacion
+!pragma layout smetana
+skinparam roundcorner 5
+skinparam shadowing false
+skinparam defaultFontName "sans-serif"
+skinparam defaultFontSize 11
+skinparam sequenceMessageAlign center
+skinparam linetype ortho
+autonumber
+
+title Diagrama de Secuencia 2: Consulta Gráfica Periódica (Grupo 3)
+
+actor "Usuario" as Usuario
+control ":Autenticador" as Auth
+boundary ":VisualizacionController" as VisCtrl
+control ":ServicioVisualizacion" as ServVis
+entity ":ViaFerroviaria" as Via
+entity "dispositivo:DispositivoVia" as DispVia
+
+== Ciclo de Consulta Gráfica Periódica (GET /dispositivos/TTC_4/grafica?minuto=...) ==
+
+loop cada 1 minuto (cadencia de actualización cliente web)
+  Usuario -> Auth : autenticar(token)
+  activate Auth
+  Auth --> Usuario : credencial
+  deactivate Auth
+
+  Usuario -> VisCtrl : obtenerDatosGrafica("TTC_4", minuto [0..1])
+  activate VisCtrl
+
+  VisCtrl -> ServVis : generarDatosGraficaMinuto("TTC_4", minuto [0..1])
+  activate ServVis
+
+  ServVis -> Via : buscarDispositivo("TTC_4")
+  activate Via
+  Via --> ServVis : dispositivo
+  deactivate Via
+
+  ServVis -> DispVia : obtenerMediciones()
+  activate DispVia
+  DispVia --> ServVis : mediciones
+  deactivate DispVia
+
+  alt minuto no indicado
+    alt sin mediciones
+      ServVis --> VisCtrl : <<throws>> SinMediciones
+      VisCtrl --> Usuario : 404 Not Found (SinMediciones)
+    else hay mediciones
+      note right of ServVis : Usa el minuto de la última medición
+    end
+  else minuto indicado
+    note right of ServVis : Usa el minuto indicado (UTC)
+  end
+
+  ServVis -> DispVia : obtenerIncidencias()
+  activate DispVia
+  DispVia --> ServVis : incidencias
+  deactivate DispVia
+
+  ServVis -> DispVia : obtenerPredicciones()
+  activate DispVia
+  DispVia --> ServVis : predicciones
+  deactivate DispVia
+
+  note right of ServVis
+    Filtra mediciones, incidencias y predicciones
+    de ese minuto y construye DatosGraficaMinuto
+  end note
+
+  ServVis --> VisCtrl : DatosGraficaMinuto
+  deactivate ServVis
+
+  VisCtrl --> Usuario : 200 OK (JSON: horas, canales, voltajes R1/R2, estados, incidencias, predicciones)
+  deactivate VisCtrl
+end
+
+@enduml

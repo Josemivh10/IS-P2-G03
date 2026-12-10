@@ -41,6 +41,7 @@
 | 9 | "Sí, rehazlo" | Generador v2 con TDD (16 tests): copia episodios reales completos (sección 7.3) |
 | 10 | "Sí, bloque 3" | Ventanas, GRU, regresión logística y experimento 80/20 con TDD (sección 8) |
 | 11 | "Sí, bloque 4" | `ComponenteMachineLearning`, servidor y prueba real con TDD (sección 9) |
+| 12 | "he hablado con el profe y me ha dicho que en la memoria tenemos que justificar pq hemos usado ese algoritmo de ML y no otros (explicar lo del tiempo q los demas no lo tenian en cuenta y por tanto, noo lo podian predecir en tiempo real, pero me algoritmo si). justificar tmb el rediseño, pq ha hecho falta, q hemos añadido..." | Justificaciones de las secciones 3.1, 4 y 8.4 |
 
 ---
 
@@ -130,9 +131,46 @@ Al abrir el CSV con Excel, la hora salía con +2 h (hora de Madrid), sin segundo
 | D18 | La salida de bloqueo solo usa el silencio | Con más entradas se sobreajusta (sección 8.2) |
 | D19 | Sin muestras mientras dura un bloqueo | En ese momento el estado ya se conoce: no es una predicción |
 
+#### 3.1 Justificación de las decisiones más importantes
+
+**Datos sintéticos.** En la parte de prueba (el último 20 % de los datos) no había ninguna incidencia. Sin incidencias no se puede comprobar si el modelo acierta. Por eso se añadieron incidencias copiadas de episodios reales, sin inventar ningún valor (sección 7.3).
+
+**Separar los datos por fechas, no al azar.** El modelo aprende con los días más antiguos y se prueba con los más recientes, como pasaría en la realidad. Si se mezclaran al azar, el modelo vería datos "del futuro" al aprender y los resultados parecerían mejores de lo que son.
+
+**Cómo se mide si el modelo es bueno.** No se usa el porcentaje de aciertos. Las incidencias son muy raras (menos del 1 % de los casos): un modelo que nunca avisara acertaría el 99,5 % y no serviría para nada. Se mide con dos cosas:
+- cuántas incidencias reales detecta (F1);
+- cuántas falsas alarmas da. Un sistema que avisa mucho sin motivo acaba ignorado.
+
+**Tiempos de la predicción.**
+
+| Valor | Por qué |
+|---|---|
+| Avisar con 120 s de antelación | Da tiempo a reaccionar. Son los 2 minutos del enunciado |
+| Consultar cada 10 s | Es tiempo real: el aviso llega poco después de cada lectura nueva |
+| Mirar las últimas 40 lecturas | Son unos 10 minutos (llegan 4 lecturas por minuto): bastante historia para ver cómo evoluciona la vía |
+
+**Detectar con reglas y predecir con ML.** Lo que ya ha pasado (un salto de 0,5 V o 90 s sin datos) se comprueba con una regla exacta: siempre da el resultado correcto. El ML se usa solo para lo que una regla no puede hacer: adelantarse a lo que va a pasar.
+
+**Tecnología.**
+- Python, porque tiene las librerías de ML más usadas (PyTorch y scikit-learn).
+- FastAPI para la API REST, porque comprueba automáticamente los datos de cada petición y genera la documentación de la API.
+- Se mantienen las capas del diseño de P1 (presentación, aplicación, dominio e infraestructura). Así se puede cambiar una parte, como el modelo de ML, sin tocar el resto.
+
 ---
 
 ### 4. Rediseño respecto a P1
+
+**Por qué hizo falta.** El diseño de P1 se hizo sin conocer los datos reales ni cómo se iba a predecir. Al trabajar con el CSV y con el modelo aparecieron tres necesidades:
+
+1. **Los datos reales eran distintos de lo previsto.** Cada lectura trae 2 voltajes (uno por receptor), un canal (A o B) y la hora en UTC. P1 tenía un solo voltaje y la hora como texto.
+2. **Faltaban piezas para que el sistema funcionara de verdad:** el modelo de ML, los errores, la seguridad (quién llama a la API y con qué rol) y el arranque del servidor.
+3. **Había detalles que no funcionaban bien en la práctica.** Por ejemplo, P1 leía el fichero entero antes de comprobar si el dispositivo existía.
+
+**Qué se ha añadido:** el canal y los 2 receptores, las clases del modelo de ML, la autenticación con roles, los errores y el servidor.
+
+**Qué no cambia:** la arquitectura por capas, los casos de uso y los servicios principales.
+
+La tabla recoge cada cambio y su motivo:
 
 | Elemento | P1 | P2 | Motivo |
 |---|---|---|---|
@@ -310,6 +348,29 @@ Cada cambio queda registrado en `datos/TTC_4_sintetico_manifiesto.json`.
 | Bloqueo | 0,25 | Hasta los 60 s, un silencio es igual que el latido normal. Los dos modelos llegan al techo: avisan ~30 s antes de los 90 s |
 
 Reproducible: `analisis/experimento_bloque3.py` → `resultados/bloque3.json` y `modelos/gru_incidencias.pt`.
+
+#### 8.4 Por qué una GRU y no otro algoritmo
+
+**La clave es el tiempo.** Una incidencia no depende de una lectura suelta, sino de cómo cambian las lecturas y de cuánto tiempo pasa entre ellas. Por ejemplo, un bloqueo empieza como un silencio que dura más de lo normal, y los saltos suelen llegar en rachas.
+
+La GRU es una red neuronal pensada para secuencias:
+- lee las lecturas **en orden**, una detrás de otra;
+- tiene en cuenta **el tiempo entre lecturas** y cuánto lleva la vía sin enviar datos;
+- **recuerda** lo que ha visto antes, igual que una persona que sigue la evolución de la vía.
+
+Por eso puede **predecir en tiempo real**: cada 10 s mira lo último que ha pasado y dice si se espera una incidencia en los próximos 2 minutos.
+
+**Alternativas descartadas:**
+
+| Alternativa | Por qué no |
+|---|---|
+| Árboles de decisión, Random Forest | No tienen en cuenta el orden ni el paso del tiempo: ven cada dato por separado (indicación del profesor). No pueden seguir la evolución de la vía |
+| Regresión logística | Se probó como comparación. Recibe los mismos datos, pero todos a la vez, sin saber cuál fue antes. Da **46 falsas alarmas**, frente a **4** de la GRU |
+| Solo reglas | Detectan la incidencia cuando ya ha ocurrido. No avisan antes |
+| LSTM o Transformer | No se probaron. Son redes del mismo tipo, pero más grandes. Con tan pocos ejemplos (unos 30 bloqueos para aprender) memorizarían los datos en vez de aprender |
+| Predicción clásica de series (ARIMA) | No se probó. Predice el valor del voltaje, no si habrá una incidencia. Además, necesita lecturas a intervalos regulares, y aquí llegan en ráfagas con silencios |
+
+**Conclusión:** la GRU es la opción más sencilla que sigue el orden y el tiempo de las lecturas. Es también la que mejor resultado da y la que menos falsas alarmas genera.
 
 ---
 

@@ -42,6 +42,7 @@
 | 10 | "Sí, bloque 3" | Ventanas, GRU, regresión logística y experimento 80/20 con TDD (sección 8) |
 | 11 | "Sí, bloque 4" | `ComponenteMachineLearning`, servidor y prueba real con TDD (sección 9) |
 | 12 | "he hablado con el profe y me ha dicho que en la memoria tenemos que justificar pq hemos usado ese algoritmo de ML y no otros (explicar lo del tiempo q los demas no lo tenian en cuenta y por tanto, noo lo podian predecir en tiempo real, pero me algoritmo si). justificar tmb el rediseño, pq ha hecho falta, q hemos añadido..." | Justificaciones de las secciones 3.1, 4 y 8.4 |
+| 13 | "Dice mi profe que el testing es de lo más importante. Tenemos que declarar que test hemos hecho y si los pasa o no y con que resultado" | Ejecución de los 259 tests y sección 5 de testing |
 
 ---
 
@@ -200,19 +201,57 @@ La tabla recoge cada cambio y su motivo:
 
 ---
 
-### 5. Implementación (TDD)
+### 5. Implementación y testing
 
-En todas las clases se escribieron primero los tests y se vieron fallar por la razón correcta.
+#### 5.1 Cómo se ha probado
 
-| Capa | Clases | Tests |
+Se ha seguido **TDD**: en cada clase se escribió primero el test, se vio fallar por la razón correcta y después se escribió el código.
+
+| Tipo de prueba | Qué comprueba | Dónde |
 |---|---|---|
-| Dominio | `MedicionElectrica`, `Canal`, `EstadoOcupacion`, `Incidencia`, `PrediccionIncidencia`, `TipoIncidencia`, `DispositivoVia`, `ViaFerroviaria`, `Suscripcion` + excepciones | 54 |
-| Aplicación | `ILectorCSV`, `IModuloMachineLearning`, 4 servicios, `DatosGraficaMinuto` + excepciones | 39 |
-| Infraestructura: CSV | `AdaptadorLecturaCSV` | 23 |
-| Infraestructura: ML | Etiquetado, generador, ventanas, modelos, `ComponenteMachineLearning` | 80 |
-| Presentación | 2 controladores, autenticación y API | 42 |
-| Arranque | `servidor.py` | 12 |
-| **Total** | **Las 19 clases de P1 + las nuevas** | **250** (248 aprobados, 2 "no aplica") |
+| Unitarias | Cada clase por separado, con casos normales, límite y erróneos | Tablas 5.2 |
+| Integración | Varias piezas juntas con el fichero real `TTC_4.csv` | Tests `dataset_real_ttc4` e `integracion_*` |
+| API REST | Al menos 6 casos por ruta: éxito, sin permiso (401/403), datos mal (400), no existe (404), fallo interno (500) y el caso más arriesgado | `test_api.py` |
+| Extremo a extremo | Arrancar el servidor, cargar, procesar y ver la gráfica | `test_servidor.py` y sección 9 |
+| Calidad del modelo | Aciertos y falsas alarmas con datos que el modelo no ha visto | Sección 8.3 |
+
+#### 5.2 Tests por archivo
+
+| Archivo | Qué comprueba (ejemplos) | Tests | Resultado |
+|---|---|---|---|
+| `test_incidencias.py` | Solo existen los 2 tipos de incidencia; una incidencia mal creada da error; las horas se pasan a UTC | 24 | ✅ 24 |
+| `test_via.py` | Los dispositivos solo pueden estar a 200 o 500 m; no se repiten ids; buscar uno que no existe da error | 23 | ✅ 23 |
+| `test_suscripcion.py` | Una suscripción nueva está activa; se puede cancelar y reactivar | 7 | ✅ 7 |
+| `test_servicio_adquisicion.py` | Si el dispositivo no existe, no se lee el fichero; un error de lectura no deja datos a medias | 7 | ✅ 7 |
+| `test_servicio_incidencias.py` | Procesar dos veces no duplica; una incidencia manual se guarda con su id y la hora actual | 11 | ✅ 11 |
+| `test_servicio_suscripciones.py` | Suscribirse dos veces da la misma suscripción; al buscar por tipo solo salen las activas | 12 | ✅ 12 |
+| `test_servicio_visualizacion.py` | La gráfica devuelve solo el minuto pedido; un minuto sin datos sale vacío, sin error | 9 | ✅ 9 |
+| `test_adaptador_lectura_csv.py` | Lee el CSV real; separa las lecturas A y B que llegan juntas; una línea mal da error con su número | 23 | ✅ 23 |
+| `test_etiquetado.py` | Un salto de 0,5 V exactos cuenta; un hueco de 90 s exactos no es bloqueo y uno de más sí | 17 | ✅ 17 |
+| `test_generador_sintetico.py` | No modifica el fichero original; no inventa valores; un episodio real no está a la vez en entrenamiento y prueba | 16 | ✅ 16 |
+| `test_ventanas.py` | El modelo nunca ve lecturas del futuro; la etiqueta solo vale 1 si la incidencia llega en los próximos 120 s | 15 | ✅ 15 |
+| `test_modelos.py` | La GRU aprende una tendencia que depende del orden; con la misma semilla da el mismo resultado | 16 | ✅ 16 |
+| `test_componente_ml.py` | Detecta cada salto y bloqueo; varias alertas seguidas forman una sola predicción; guardar y cargar da lo mismo | 16 | ✅ 16 |
+| `test_api.py` | Las 5 rutas con sus 6 casos; sin token devuelve 401; el autor sale del token, no de la petición | 42 | ✅ 40 · ⏭️ 2 |
+| `test_servidor.py` | Sin tokens o sin modelo no arranca; recorrido completo de cargar, procesar y ver la gráfica | 12 | ✅ 12 |
+| `test_interfaz_web.py` (Dev A) | La página, el estilo y el JavaScript se sirven; la API sigue pidiendo token; no se puede salir de la carpeta web | 9 | ✅ 9 |
+| **Total** | | **259** | **✅ 257 · ⏭️ 2 · ❌ 0** |
+
+**Los 2 tests omitidos (⏭️)** son casos que no aplican, y se dejan escritos para que conste que se pensaron:
+- `procesamiento_400`: la ruta de procesar no recibe datos, así que no puede recibir datos erróneos.
+- `suscripciones_404`: la ruta no busca nada por id; el gestor sale del token.
+
+#### 5.3 Resultado de la última ejecución
+
+| Campo | Valor |
+|---|---|
+| Fecha | 14/12/2026 |
+| Comando | `.venv\Scripts\python -m pytest -q` |
+| Resultado | **257 aprobados, 2 omitidos, 0 fallidos** |
+| Duración | 64 s |
+| Avisos | 1, de la librería Starlette (versión de `httpx`). No afecta a los resultados |
+
+Los fallos que aparecieron durante el desarrollo y cómo se resolvieron están en la sección 10.
 
 Estructura:
 
@@ -437,7 +476,7 @@ Tiene que reflejar todo lo de la sección 4. Al arquitecto se le envió por corr
 | Tarea | Rol | Estado |
 |---|---|---|
 | Código de las 4 capas, ML e integración | Dev B | ✅ |
-| Tests (248) y fallos documentados | Dev B | ✅ |
+| Tests (250 de Dev B; 259 con los de Dev A) y fallos documentados | Dev B | ✅ |
 | Actualizar el UML (`.puml` y `.mdj`) e imágenes | Arquitecto | ❌ |
 | Explicar el rediseño en el PowerPoint | Arquitecto | ❌ |
 | Interfaz web de la gráfica | Dev A | ✅ Implementada y verificada; capturas en `docs/capturas/` |

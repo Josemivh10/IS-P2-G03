@@ -4,7 +4,7 @@
 |---|---|
 | Entrega | 18/12/2026, 14:00 |
 | Diseño de partida | Repo de P1 `IS-P1-G03`: `UML/arquitectura_grupo3.puml` |
-| Estado | Código de las 19 clases de P1 e interfaz web; 259 tests (257 aprobados, 2 "no aplica") |
+| Estado | Código de las 19 clases de P1 (40 en P2) e interfaz web; 283 tests (281 aprobados, 2 "no aplica") |
 
 ---
 
@@ -43,6 +43,15 @@
 | 11 | "Sí, bloque 4" | `ComponenteMachineLearning`, servidor y prueba real con TDD (sección 9) |
 | 12 | "he hablado con el profe y me ha dicho que en la memoria tenemos que justificar pq hemos usado ese algoritmo de ML y no otros (explicar lo del tiempo q los demas no lo tenian en cuenta y por tanto, noo lo podian predecir en tiempo real, pero me algoritmo si). justificar tmb el rediseño, pq ha hecho falta, q hemos añadido..." | Justificaciones de las secciones 3.1, 4 y 8.4 |
 | 13 | "Dice mi profe que el testing es de lo más importante. Tenemos que declarar que test hemos hecho y si los pasa o no y con que resultado" | Ejecución de los 259 tests y sección 5 de testing |
+| 14 | "en algoritmo de ML q tal predice? tengo que subir graficas, % de aciertos..." | Script `graficas_modelo.py` y gráficas de la sección 8.5 |
+| 15 | "crea el notebook. y dime de donde has sacado los datos de las regresion si no la hemos hecho. no te puedes inventar nada [...] rehaz las graficas con este criterio, no te vayas a cosas muy tecnicas, quiero q sean graficas faciles de explicar y de entender" | Notebook `resultados_modelo.ipynb` y 3 gráficas sencillas (sección 8.5) |
+| 16 | "que son las lineas rojas de la graficas, no se entienden / pero el modelo no avisa casi nunca antes de las incidencias, es muy malo, no? yo quiero que tenga casi el 100%" | Recuento por incidencia y gráficas 2 y 3 más claras (sección 8.5) |
+| 17 | "ha dicho el profe que tenemos que poner una foto en la memoria de las clases que hemos quitado y de las que hemos añadido para q sea visual [...] especifica un poco mas a modo de texto de explicacion de lo q predice" | Imagen `rediseno_clases.png` (sección 4) y explicación sencilla de qué predice (sección 8.0) |
+| 18 | "que es la hora utc de la grafica pq se supone q son varios dias, no unas horas, q es un salto en la grafica" | Gráfica 3 con la fecha, la aclaración de UTC y qué es un salto |
+| 19 | "como q un dia de la prueba? pon tmb el real aunque se vea poco, es decir, 2 graficas, la de un dia concreto con saltso y tal y la global" | Gráfica global de los 4,8 días de prueba y zoom de 11 minutos (sección 8.5) |
+| 20 | "prueba q todo esta bien y el trabajo este 100% listo para subirse. revisa la documentacion y dime si esta todo documentado y justificado" | Prueba en una copia limpia (tests, datos y gráficas idénticos) y correcciones de la memoria |
+| 21 | "mi profe nos acaba de mandar esto, lo estamos haciendo bien o tenemos cosas q cambiar?" (con el correo del profesor del 14/12) | Comparación punto por punto: faltaban la gráfica de cambios de estado y las relaciones del UML |
+| 22 | "Pues entonces ponte a trabajar con el punto 1, 2 y 5 y vamos a seguir la propuesta esta que me has dado. David no está disponible ahora, entonces quiero que lo hagamos todos nosotros." | Predicción del estado con TDD (sección 8.6), gráficas 5 y 6, relaciones del UML y constructores en el `.puml` (sección 4) |
 
 ---
 
@@ -58,6 +67,8 @@
 | numpy | 2.4.6 | Ventanas y cálculo |
 | pytest | 9.2.0 | Tests |
 | httpx | 0.28.1 | Cliente HTTP de los tests de la API |
+| matplotlib | 3.11.2 | Gráficas de la memoria (sección 8.5) |
+| ipykernel | 7.4.0 | Ejecutar el notebook de resultados |
 
 ```powershell
 python -m venv .venv
@@ -67,6 +78,18 @@ python -m venv .venv
 
 - `requirements.txt` añade el índice de PyTorch para CPU, porque esa versión no está en PyPI.
 - `--use-feature=truststore` es necesario porque el antivirus intercepta HTTPS con su propio certificado.
+
+Para regenerar los datos sintéticos y las imágenes de la memoria (salen idénticas):
+
+```powershell
+.venv\Scripts\python -m analisis.generar_datos_sinteticos
+.venv\Scripts\python -m analisis.graficas_modelo
+.venv\Scripts\python -m analisis.imagen_rediseno
+.venv\Scripts\python -m analisis.graficas_estado
+.venv\Scripts\python -m analisis.relaciones_uml
+```
+
+El modelo del estado se vuelve a entrenar con `.venv\Scripts\python -m analisis.experimento_estado` (unos 2,5 minutos).
 
 ---
 
@@ -131,6 +154,9 @@ Al abrir el CSV con Excel, la hora salía con +2 h (hora de Madrid), sin segundo
 | D17 | GRU como modelo principal y regresión logística como referencia | La GRU lee la secuencia en orden y tiene memoria |
 | D18 | La salida de bloqueo solo usa el silencio | Con más entradas se sobreajusta (sección 8.2) |
 | D19 | Sin muestras mientras dura un bloqueo | En ese momento el estado ya se conoce: no es una predicción |
+| D20 | **Predecir el estado** (libre u ocupada) **dentro de 30 s**, con una consulta cada 5 s (cada 2 s en las gráficas) | Indicación del profesor: la gráfica principal es la de cambios de estado, real frente a predicción. Los trenes duran unos 2 minutos: 30 s deja ver la predicción dentro de cada paso |
+| D21 | Para el estado, corte por trenes: aprende hasta el 11/04, valida el 11 y 12/04 y prueba desde el 13/04 | Con el corte del 24/04 la prueba no tiene ningún tren. Así la prueba tiene 3 trenes normales y el episodio del 22/04 |
+| D22 | Las muestras en las que el estado cambia pesan 8 veces más al entrenar | Sin ese peso, la GRU aprende a repetir el estado actual y nunca anticipa nada (fallo 13) |
 
 #### 3.1 Justificación de las decisiones más importantes
 
@@ -139,14 +165,14 @@ Al abrir el CSV con Excel, la hora salía con +2 h (hora de Madrid), sin segundo
 **Separar los datos por fechas, no al azar.** El modelo aprende con los días más antiguos y se prueba con los más recientes, como pasaría en la realidad. Si se mezclaran al azar, el modelo vería datos "del futuro" al aprender y los resultados parecerían mejores de lo que son.
 
 **Cómo se mide si el modelo es bueno.** No se usa el porcentaje de aciertos. Las incidencias son muy raras (menos del 1 % de los casos): un modelo que nunca avisara acertaría el 99,5 % y no serviría para nada. Se mide con dos cosas:
-- cuántas incidencias reales detecta (F1);
+- cuántas incidencias anticipa (recall, y F1 como equilibrio entre aciertos y avisos);
 - cuántas falsas alarmas da. Un sistema que avisa mucho sin motivo acaba ignorado.
 
 **Tiempos de la predicción.**
 
 | Valor | Por qué |
 |---|---|
-| Avisar con 120 s de antelación | Da tiempo a reaccionar. Son los 2 minutos del enunciado |
+| Avisar con 120 s de antelación | Da tiempo a reaccionar al gestor. Se toman los mismos 2 minutos que el enunciado usa para el bloqueo |
 | Consultar cada 10 s | Es tiempo real: el aviso llega poco después de cada lectura nueva |
 | Mirar las últimas 40 lecturas | Son unos 10 minutos (llegan 4 lecturas por minuto): bastante historia para ver cómo evoluciona la vía |
 
@@ -170,6 +196,10 @@ Al abrir el CSV con Excel, la hora salía con +2 h (hora de Madrid), sin segundo
 **Qué se ha añadido:** el canal y los 2 receptores, las clases del modelo de ML, la autenticación con roles, los errores y el servidor.
 
 **Qué no cambia:** la arquitectura por capas, los casos de uso y los servicios principales.
+
+La imagen resume qué clases de P1 se han quitado, cuáles siguen igual, cuáles cambian y cuáles son nuevas:
+
+![Clases de P1 frente a P2](graficas/rediseno_clases.png)
 
 La tabla recoge cada cambio y su motivo:
 
@@ -196,6 +226,44 @@ La tabla recoge cada cambio y su motivo:
 | Clases de ML | — | `Predictor` (interfaz), `ClasificadorGRU`, `ConfiguracionEntrenamiento`, `ConfiguracionVentanas`, `ConjuntoVentanas`, `SaltoEtiquetado`, `BloqueoEtiquetado` | Las usa `ComponenteMachineLearning` |
 | Entrenamiento | — | `ClasificadorLogistico`, `ConfiguracionSintetica` | Solo para entrenar y comparar. El sistema en ejecución no las usa |
 | Arranque | — | `servidor.py`: configuración por variables de entorno | Los tokens nunca van en el código |
+| Estado libre / ocupado | — | `PredictorEstadoGRU`, `ConfiguracionEstado`, `CambioEstado` | Predicción del estado pedida por el profesor (sección 8.6). Solo se usan en el análisis |
+| Clases de datos y excepciones | Sin métodos | Constructor en el diagrama; las excepciones, con su `mensaje` | Una clase sin atributos ni métodos no es válida (indicación del profesor). En Python son `@dataclass` y excepciones: el constructor existe en el código |
+
+#### 4.1 Relaciones entre clases
+
+Se comparan las relaciones del diagrama de clases de P1 (copia en `UML/P1/`) y de P2 con el script `analisis/relaciones_uml.py`. No se cuenta a mano: el script lee los dos `.puml`.
+
+| | Relaciones |
+|---|---|
+| P1 | 30 |
+| P2 | 56 |
+| Eliminadas | **0** |
+| Cambiadas | **5** |
+| Nuevas | **26** |
+| Iguales | 25 |
+
+**Cambiadas** (mismas clases, otro significado):
+
+| Relación | P1 | P2 | Motivo |
+|---|---|---|---|
+| `ServicioAdquisicionDatos` → `MedicionElectrica` | crea | asocia | Las mediciones las crea el lector del CSV; el servicio las asocia al dispositivo |
+| `ServicioIncidencias` → `PrediccionIncidencia` | crea | registra | Las predicciones las crea el componente de ML; el servicio las guarda |
+| `Usuario` → `VisualizacionController` | HTTP/REST | HTTP/REST, con token | Toda ruta sabe quién llama |
+| `Usuario` → `IncidenciasController` | HTTP/REST | HTTP/REST, con token | Igual |
+| `Gestor` → `IncidenciasController` | HTTP/REST | HTTP/REST, con token | Igual |
+
+**Nuevas**, agrupadas:
+
+| Grupo | Relaciones | Tipo |
+|---|---|---|
+| Datos del CSV | `MedicionElectrica` → `Canal`; `AdaptadorLecturaCSV` crea `MedicionElectrica` | Asociación y dependencia |
+| Seguridad | `Autenticador` ◇ `Credencial`; `Credencial` → `Rol`; `Usuario` y `Gestor` se identifican con `Autenticador` | Agregación, asociación y dependencia |
+| Errores | Lanzan una excepción (`<<throws>>`): `ILectorCSV` y `AdaptadorLecturaCSV` (`ErrorFormatoCSV`), `ViaFerroviaria` (`DispositivoNoEncontrado`), `ServicioSuscripciones` (`SuscripcionNoEncontrada`), `ServicioVisualizacion` (`SinMediciones`) e `IncidenciasController` (`RutaNoPermitida`) | Dependencia (6) |
+| Machine Learning | `ComponenteMachineLearning` → `Predictor` y `ConfiguracionVentanas`; usa `SaltoEtiquetado` y `BloqueoEtiquetado`; construye `ConjuntoVentanas`; crea `Incidencia` y `PrediccionIncidencia`. `ClasificadorGRU` → `ConfiguracionEntrenamiento` | Asociación y dependencia |
+| Interfaz `Predictor` | `ClasificadorGRU` y `ClasificadorLogistico` la implementan | Realización |
+| Estado libre / ocupado | `PredictorEstadoGRU` → `ConfiguracionEstado`; usa `ConjuntoVentanas`. `CambioEstado` → `EstadoOcupacion` (anterior y nuevo) | Asociación y dependencia |
+
+Las 25 relaciones de P1 que siguen igual son las del dominio (vía, dispositivo, mediciones, incidencias) y las de los controladores con los servicios.
 
 **Convenciones de Python (no son rediseño):** los métodos van en snake_case (`leerMediciones` → `leer_mediciones`). Los getters de P1 son propiedades de solo lectura.
 
@@ -235,7 +303,9 @@ Se ha seguido **TDD**: en cada clase se escribió primero el test, se vio fallar
 | `test_api.py` | Las 5 rutas con sus 6 casos; sin token devuelve 401; el autor sale del token, no de la petición | 42 | ✅ 40 · ⏭️ 2 |
 | `test_servidor.py` | Sin tokens o sin modelo no arranca; recorrido completo de cargar, procesar y ver la gráfica | 12 | ✅ 12 |
 | `test_interfaz_web.py` (Dev A) | La página, el estilo y el JavaScript se sirven; la API sigue pidiendo token; no se puede salir de la carpeta web | 9 | ✅ 9 |
-| **Total** | | **259** | **✅ 257 · ⏭️ 2 · ❌ 0** |
+| `test_estado.py` | La etiqueta es el estado en t + 30 s; el modelo nunca ve lecturas futuras; anticipa la salida cuando se recupera R2; un acierto anterior al cambio previo no cuenta | 18 | ✅ 18 |
+| `test_relaciones_uml.py` | Reconoce composición, agregación, asociación, dependencia, realización y herencia; ignora las flechas ocultas; en el diseño real no se elimina ninguna relación de P1 | 6 | ✅ 6 |
+| **Total** | | **283** | **✅ 281 · ⏭️ 2 · ❌ 0** |
 
 **Los 2 tests omitidos (⏭️)** son casos que no aplican, y se dejan escritos para que conste que se pensaron:
 - `procesamiento_400`: la ruta de procesar no recibe datos, así que no puede recibir datos erróneos.
@@ -247,8 +317,8 @@ Se ha seguido **TDD**: en cada clase se escribió primero el test, se vio fallar
 |---|---|
 | Fecha | 14/12/2026 |
 | Comando | `.venv\Scripts\python -m pytest -q` |
-| Resultado | **257 aprobados, 2 omitidos, 0 fallidos** |
-| Duración | 64 s |
+| Resultado | **281 aprobados, 2 omitidos, 0 fallidos** |
+| Duración | 62 s |
 | Avisos | 1, de la librería Starlette (versión de `httpx`). No afecta a los resultados |
 
 Los fallos que aparecieron durante el desarrollo y cómo se resolvieron están en la sección 10.
@@ -262,9 +332,11 @@ sistema_ferroviario/
 ├── infraestructura/    adaptador_lectura_csv + ml/ (etiquetado, generador_sintetico, ventanas, modelos, evaluacion, componente_ml)
 ├── presentacion/       api, autenticacion, 2 controladores
 └── servidor.py
-analisis/               scripts del análisis, de los datos sintéticos y del experimento
-modelos/                gru_incidencias.pt (GRU entrenada)
-resultados/             bloque3.json (métricas)
+analisis/               scripts del análisis, de los datos sintéticos, del experimento y de las gráficas; notebook de resultados
+docs/graficas/          imágenes de la memoria (generadas por los scripts de analisis/)
+modelos/                gru_incidencias.pt (GRU de incidencias) y gru_estado.pt (GRU del estado)
+resultados/             bloque3.json y estado.json (métricas)
+UML/                    diseño de P2; UML/P1/ guarda una copia del diseño de P1 para comparar
 datos/                  manifiesto de los datos sintéticos. El CSV sintético no se sube: se regenera con analisis/generar_datos_sinteticos.py
 ```
 
@@ -348,6 +420,28 @@ Cada cambio queda registrado en `datos/TTC_4_sintetico_manifiesto.json`.
 
 ### 8. Modelo de ML
 
+#### 8.0 Qué predice, explicado de forma sencilla
+
+El sensor de la vía envía lecturas de voltaje de forma continua. El modelo **vigila esas lecturas** y avisa **antes** de que ocurra un problema, para que el gestor pueda reaccionar a tiempo.
+
+**Cada 10 segundos**, el sistema hace dos preguntas al modelo:
+
+1. ¿Habrá un **salto de frecuencia** en los **próximos 2 minutos**? Un salto es un cambio brusco del voltaje (0,5 V o más) entre dos lecturas seguidas.
+2. ¿Habrá un **bloqueo prolongado** en los **próximos 2 minutos**? Un bloqueo es cuando el sensor deja de enviar datos durante más de 90 segundos.
+
+**Para responder**, el modelo mira:
+- las **últimas 40 lecturas**, unos 10 minutos de historia, en orden;
+- cuánto tiempo pasa entre una lectura y la siguiente;
+- cuánto tiempo lleva el sensor sin enviar nada.
+
+**Qué devuelve:** una probabilidad para cada pregunta. Si supera el umbral elegido, el sistema crea un **aviso** (`PrediccionIncidencia`) con la hora y el tipo. El aviso se ve en la gráfica de la web como una línea discontinua con la letra P.
+
+**Ejemplo de la prueba (26/04, hora UTC; es una copia exacta de un episodio real del 08/04):** a las 04:01:02 el voltaje cae de golpe. El modelo ve el cambio y empieza a avisar: "en los próximos 2 minutos habrá otro salto". Entre las 04:01:26 y las 04:03:06 llegan 4 saltos más, y la GRU avisó antes de todos ellos (gráfica 4 de la sección 8.5).
+
+**Tercera pregunta, el estado de la vía:** ¿estará ocupada dentro de 30 segundos? Es la gráfica principal que pidió el profesor (sección 8.6).
+
+**Diferencia con detectar:** detectar es decir que una incidencia **ya ha ocurrido**, y se hace con reglas exactas (sección 7.1). Predecir es avisar **antes** de que ocurra, y para eso se usa el modelo.
+
 #### 8.1 Cómo se plantea
 
 | Parámetro | Valor |
@@ -411,6 +505,81 @@ Por eso puede **predecir en tiempo real**: cada 10 s mira lo último que ha pasa
 
 **Conclusión:** la GRU es la opción más sencilla que sigue el orden y el tiempo de las lecturas. Es también la que mejor resultado da y la que menos falsas alarmas genera.
 
+#### 8.5 Gráficas y notebook
+
+Todo sale de lo que se ejecutó: los resultados guardados al entrenar (`resultados/bloque3.json`) y el modelo final. El notebook [`analisis/resultados_modelo.ipynb`](../analisis/resultados_modelo.ipynb) reúne las cifras y las 6 gráficas (4 de incidencias y 2 del estado, sección 8.6) con su explicación; GitHub lo muestra ya dibujado. Las imágenes se generan con `analisis/graficas_modelo.py`.
+
+**1. GRU frente a regresión logística (saltos).** Las dos anticipan una cantidad parecida de saltos, pero la GRU da 4 falsas alarmas y la regresión logística 46.
+
+![Comparación GRU y regresión logística](graficas/comparacion_modelos.png)
+
+**2. ¿Avisó antes de cada incidencia?** Se cuentan las incidencias del periodo de prueba, una a una. Cuenta como avisada si la GRU avisó en los 2 minutos anteriores.
+
+| Incidencias de la prueba | Avisadas antes |
+|---|---|
+| Saltos de frecuencia | **21 de 21** |
+| Bloqueos prolongados | **8 de 8** |
+
+No se cuentan los 8 saltos que llegan de golpe, sin ningún cambio previo en las lecturas: no hay nada que permita verlos venir.
+
+La tabla 8.3 da porcentajes más bajos porque cuenta cada consulta de 10 s, no cada incidencia: para una incidencia hay 12 consultas en los 2 minutos anteriores, y en las más lejanas todavía no hay señal.
+
+![Incidencias anticipadas](graficas/incidencias_anticipadas.png)
+
+**3. Todo el periodo de prueba.** Los 4,8 días (24/04 a 28/04) que el modelo no vio al aprender. En esos días no había incidencias, así que se añadieron copiando episodios reales de saltos y borrando lecturas para crear bloqueos (sección 7.3). Los triángulos verdes son los saltos y los cuadrados negros, los bloqueos. Las franjas azules son los avisos de la GRU: casi todas coinciden con una incidencia. A esta escala cada incidencia dura muy poco y se ve como una línea fina; por eso la gráfica 4 hace zoom en una de ellas.
+
+![Todo el periodo de prueba](graficas/vista_global_prueba.png)
+
+**4. Zoom en un episodio.** Son 11 minutos del 26/04/2025, marcados con una flecha roja en la gráfica 3. El episodio es una copia exacta de uno real del 08/04. La zona azul es cuando la GRU avisa de que viene un salto. Las líneas verdes son los saltos: todos llegan con la zona azul ya activa.
+
+![Ejemplo de predicción](graficas/ejemplo_prediccion.png)
+
+#### 8.6 Predicción del estado de la vía (gráfica principal)
+
+El profesor pidió que la gráfica principal sea la de **cambios de estado** (libre u ocupada), con dos líneas: la real y la predicción.
+
+**Qué hay en los datos** (`TTC_4.csv`, sin tocar):
+
+| Dato | Valor |
+|---|---|
+| Cambios de estado | **88**: 44 llegadas de tren (libre → ocupada) y 44 salidas (ocupada → libre) |
+| Trenes normales | 17, del 05/04 al 15/04. Cada uno ocupa la vía unos 2 minutos |
+| Episodio irregular | 22/04 de 21:58 a 22:29: 27 llegadas y salidas de 0 a 95 s. Es el mismo episodio que los 2 bloqueos reales |
+| Lecturas por minuto | 4 en reposo; unas 7 cuando pasa un tren. No se pueden añadir más sin inventar datos |
+
+**Qué se predice:** cada 5 s, "¿estará la vía ocupada dentro de 30 s?" (D20). La GRU recibe lo mismo que la de incidencias: las 40 últimas lecturas, en orden, y el silencio.
+
+**Qué se puede anticipar y qué no:**
+- **La llegada no.** Hasta la primera lectura ocupada, los voltajes son normales (R1 ≈ 1,7 V y R2 ≈ 1,6 V en los 17 trenes). Nada la anuncia.
+- **La salida sí.** Al pasar el tren cae un receptor y después el otro (R2 primero en 16 de los 17 trenes). Al irse, R2 se recupera y, unos 25–35 s después, la vía queda libre. La GRU aprende ese orden.
+
+**Resultados en la prueba** (desde el 13/04, datos que el modelo no vio; D21):
+
+| | Trenes normales (3) | Episodio del 22/04 |
+|---|---|---|
+| Salidas predichas antes de ocurrir | **3 de 3** (unos 27 s antes) | 5 de 27 |
+| Llegadas predichas antes de ocurrir | 0 de 3 | 0 de 27 |
+
+En validación (3 trenes) predijo las 3 salidas. Repetir el estado actual ("seguirá igual") no anticipa ningún cambio. Por consulta, los dos aciertan más del 99,9 %, porque casi siempre la vía está libre; por eso se cuentan los cambios uno a uno (sección 3.1). En la prueba la GRU falla 90 consultas de 273.172 y "seguirá igual", 92.
+
+**5. Estado real frente a predicción.** Los 3 trenes de la prueba, con una consulta cada 2 s (30 marcas por minuto). La línea negra es el estado real; la azul, el estado que la GRU predijo 30 s antes, dibujado en el momento al que se refiere. Los puntos grises son las lecturas del sensor.
+
+![Estado real y predicho](graficas/estado_real_y_predicho.png)
+
+Cómo se lee:
+- **Llegada:** la línea azul sube unos 30 s después de la negra. Es el retraso del horizonte: el tren llega sin aviso.
+- **Salida:** la línea azul baja **antes** que la negra: la GRU ve venir la salida. No acierta el segundo exacto: se adelanta de 4 a 53 s.
+
+**6. Cambios de estado de la prueba, uno a uno.**
+
+![Cambios anticipados](graficas/cambios_anticipados.png)
+
+El episodio del 22/04 tiene cambios cada pocos segundos, sin el patrón de un tren: el modelo apenas puede anticiparlos.
+
+Reproducible: `analisis/experimento_estado.py` → `resultados/estado.json` y `modelos/gru_estado.pt`; gráficas con `analisis/graficas_estado.py`.
+
+**Limitación:** solo hay 17 trenes normales (11 para aprender). Con más trenes, el momento exacto de la salida mejoraría.
+
 ---
 
 ### 9. Integración y servidor
@@ -462,6 +631,9 @@ Variables opcionales: `SF_MODELO`, `SF_DIRECTORIO_DATOS`, `SF_DISPOSITIVOS`, `SF
 | 10 | Bloqueo con F1 ≈ 0 (2.ª ejecución) | Sobreajuste a los voltajes | D18: solo el silencio |
 | 11 | Regresión logística con F1 de 0,551 | Sin regularización | C elegida en validación: F1 de 0,618 |
 | 12 | El servidor real devolvía 401 en la prueba | El token se generaba en otro proceso y seguía vivo un servidor anterior | Se paró el proceso antiguo y se repitió la prueba |
+| 13 | La GRU del estado acertaba lo mismo que "seguirá igual" | El 99,9 % de las muestras repite el estado actual: copiarlo era lo más fácil | D22: las muestras con cambio pesan 8 veces más |
+| 14 | Se contaban como anticipados cambios del 22/04 que no lo eran | Hay cambios separados por 1 s: una predicción hecha antes del cambio anterior "acertaba" por casualidad | Solo cuentan las consultas posteriores al cambio anterior, con su test |
+| 15 | La gráfica 5 decía que la salida se predecía 132 s antes | Medía desde el retraso de la llegada, no desde la bajada de la línea azul | Se mide sobre las líneas que se dibujan |
 
 ---
 
@@ -471,14 +643,18 @@ Variables opcionales: `SF_MODELO`, `SF_DIRECTORIO_DATOS`, `SF_DISPOSITIVOS`, `SF
 
 Tiene que reflejar todo lo de la sección 4. Al arquitecto se le envió por correo un prompt para su IA con todos los cambios, comprobado contra el código y el `.puml` de P1.
 
+**Hecho:** el arquitecto subió el UML actualizado (`UML/arquitectura_grupo3.puml` y sus 4 imágenes) a este repositorio y al de P1; el `.mdj` de StarUML está en el de P1. Se revisó contra el código: están las 37 clases, sus métodos coinciden y los diagramas de secuencia siguen el orden real (buscar el dispositivo antes de leer; cargar y procesar en dos peticiones).
+
 ### 11.2 Tareas
 
 | Tarea | Rol | Estado |
 |---|---|---|
 | Código de las 4 capas, ML e integración | Dev B | ✅ |
-| Tests (250 de Dev B; 259 con los de Dev A) y fallos documentados | Dev B | ✅ |
-| Actualizar el UML (`.puml` y `.mdj`) e imágenes | Arquitecto | ❌ |
+| Tests (274 de Dev B; 283 con los de Dev A) y fallos documentados | Dev B | ✅ |
+| Actualizar el UML (`.puml` y `.mdj`) e imágenes | Arquitecto | ✅ Revisado contra el código |
+| Añadir al `.puml` las clases del estado, los constructores y las relaciones (sección 4.1) | Dev B (el arquitecto no estaba disponible) | ✅ `.puml` e imágenes de `UML/diagramas/` (PlantUML 1.2026.10, la misma versión que usó el arquitecto); ❌ `.mdj` de StarUML |
 | Explicar el rediseño en el PowerPoint | Arquitecto | ❌ |
+| Documentar su parte y sus prompts en esta memoria | Arquitecto | ❌ |
 | Interfaz web de la gráfica | Dev A | ✅ Implementada y verificada; capturas en `docs/capturas/` |
 | Avisar a los gestores suscritos (Observer) | Dev A | Opcional |
 | Pruebas independientes (cobertura, casos límite, servidor real) | Tester | ❌ |

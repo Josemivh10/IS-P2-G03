@@ -116,7 +116,13 @@ package "Capa Infraestructura" as Infraestructura <<Capa>> #F1F3F4 {
   package "Entrenamiento (offline)" as PkgEntInf #FFFFFF {
     class ClasificadorLogistico
     class ConfiguracionSintetica <<dataType>>
+    class PredictorEstadoGRU
+    class ConfiguracionEstado <<dataType>>
+    class CambioEstado <<dataType>>
     ClasificadorLogistico -[hidden]down-> ConfiguracionSintetica
+    ConfiguracionSintetica -[hidden]down-> PredictorEstadoGRU
+    PredictorEstadoGRU -[hidden]down-> ConfiguracionEstado
+    ConfiguracionEstado -[hidden]down-> CambioEstado
   }
   note bottom of PkgEntInf
     Solo se usan para entrenar y comparar modelos
@@ -212,7 +218,10 @@ package "Presentación" as Presentacion #E8F0FE {
     La API REST toma idUsuario / idGestor del token (Credencial.idUsuario).
   end note
 
-  class RutaNoPermitida <<exception>>
+  class RutaNoPermitida <<exception>> {
+    + mensaje: String
+    + RutaNoPermitida(mensaje: String)
+  }
 
   enum Rol <<enumeration>> {
     USUARIO = "usuario"
@@ -222,6 +231,7 @@ package "Presentación" as Presentacion #E8F0FE {
   class Credencial <<dataType>> {
     + idUsuario: String
     + rol: Rol
+    + Credencial(idUsuario: String, rol: Rol)
   }
 
   class Autenticador {
@@ -291,7 +301,10 @@ package "Aplicación" as Aplicacion #FEF7E0 {
     + leerMediciones(rutaFichero: String): List<MedicionElectrica>
   }
 
-  class ErrorFormatoCSV <<exception>>
+  class ErrorFormatoCSV <<exception>> {
+    + mensaje: String
+    + ErrorFormatoCSV(mensaje: String)
+  }
   note bottom of ErrorFormatoCSV : El CSV no tiene el formato esperado;\nindica la línea.
 
   interface IModuloMachineLearning <<interface>> {
@@ -308,10 +321,15 @@ package "Aplicación" as Aplicacion #FEF7E0 {
     + estadosOcupacion: List<EstadoOcupacion>
     + incidencias: List<Incidencia>
     + predicciones: List<PrediccionIncidencia>
+    + DatosGraficaMinuto(minutoReferencia, horas, canales, voltajesReceptor1,
+      voltajesReceptor2, estadosOcupacion, incidencias, predicciones)
   }
   note bottom of DatosGraficaMinuto : Inmutable. Las 5 listas de mediciones\ntienen la misma longitud.
 
-  class SinMediciones <<exception>>
+  class SinMediciones <<exception>> {
+    + mensaje: String
+    + SinMediciones(mensaje: String)
+  }
 }
 
 ' ================= CAPA DOMINIO =================
@@ -421,8 +439,14 @@ package "Dominio" as Dominio #E6F4EA {
     + {static} desdeTexto(texto: String): TipoIncidencia
   }
 
-  class DispositivoNoEncontrado <<exception>>
-  class SuscripcionNoEncontrada <<exception>>
+  class DispositivoNoEncontrado <<exception>> {
+    + mensaje: String
+    + DispositivoNoEncontrado(mensaje: String)
+  }
+  class SuscripcionNoEncontrada <<exception>> {
+    + mensaje: String
+    + SuscripcionNoEncontrada(mensaje: String)
+  }
 }
 
 ' ================= CAPA INFRAESTRUCTURA =================
@@ -484,12 +508,15 @@ package "Infraestructura" as Infraestructura #F1F3F4 {
     + tamanoLote: int = 512
     + tasaAprendizaje: double = 0.001
     + paciencia: int = 5
+    + ConfiguracionEntrenamiento(semilla, oculto, epocas,
+      tamanoLote, tasaAprendizaje, paciencia)
   }
 
   class ConfiguracionVentanas <<dataType>> {
     + pasoS: double = 10
     + lecturasVentana: int = 40
     + horizonteS: double = 120
+    + ConfiguracionVentanas(pasoS, lecturasVentana, horizonteS)
   }
 
   class ConjuntoVentanas <<dataType>> {
@@ -539,11 +566,50 @@ package "Entrenamiento (offline)" as EntrenamientoOffline #E2E8F0 {
     + episodiosPrueba: int = 8
     + fraccionEntrenamiento: double = 0.8
     + margenCorte: Duration = 2 h
+    + ConfiguracionSintetica(semilla, bloqueosEntrenamiento, bloqueosPrueba,
+      episodiosEntrenamiento, episodiosPrueba, fraccionEntrenamiento, margenCorte)
   }
   note bottom of ConfiguracionSintetica
     Configura el generador de datos sintéticos:
     borra ráfagas (bloqueos) y copia episodios reales de saltos.
   end note
+
+  class PredictorEstadoGRU {
+    - config: ConfiguracionEstado
+    + PredictorEstadoGRU(config: ConfiguracionEstado [0..1])
+    + entrenar(entrenamiento: ConjuntoVentanas,
+      validacion: ConjuntoVentanas): List<Map>
+    + predecir(conjunto: ConjuntoVentanas): double[]
+    + guardar(ruta: String): void
+    + {static} cargar(ruta: String): PredictorEstadoGRU
+  }
+  note bottom of PredictorEstadoGRU
+    Predice si la vía estará ocupada dentro de 30 s
+    (gráfica principal de estado real frente a predicción).
+  end note
+
+  class ConfiguracionEstado <<dataType>> {
+    + pasoS: double = 5
+    + lecturasVentana: int = 40
+    + horizonteS: double = 30
+    + pesoCambios: double = 8
+    + semilla: int = 2026
+    + oculto: int = 32
+    + epocas: int = 10
+    + tamanoLote: int = 512
+    + tasaAprendizaje: double = 0.001
+    + paciencia: int = 3
+    + ConfiguracionEstado(pasoS, lecturasVentana, horizonteS, pesoCambios,
+      semilla, oculto, epocas, tamanoLote, tasaAprendizaje, paciencia)
+  }
+
+  class CambioEstado <<dataType>> {
+    + hora: DateTime
+    + anterior: EstadoOcupacion
+    + nuevo: EstadoOcupacion
+    + CambioEstado(hora: DateTime, anterior: EstadoOcupacion, nuevo: EstadoOcupacion)
+    + esLlegada(): boolean
+  }
 }
 
 ' ================= RELACIONES DE DOMINIO =================
@@ -617,6 +683,10 @@ ClasificadorGRU --> "1" ConfiguracionEntrenamiento
 
 ClasificadorLogistico .up.|> Predictor : implementa
 
+PredictorEstadoGRU --> "1" ConfiguracionEstado
+PredictorEstadoGRU ..> ConjuntoVentanas : usa
+CambioEstado --> "2" EstadoOcupacion : anterior y nuevo
+
 ' Ayudas de disposición compacta (caben sin recorte en PlantUML por defecto)
 ServicioSuscripciones -[hidden]down-> ServicioVisualizacion
 ServicioVisualizacion -[hidden]down-> DatosGraficaMinuto
@@ -625,6 +695,9 @@ SaltoEtiquetado -[hidden]down-> BloqueoEtiquetado
 ConfiguracionVentanas -[hidden]down-> ConjuntoVentanas
 ClasificadorGRU -[hidden]down-> ClasificadorLogistico
 ConfiguracionEntrenamiento -[hidden]down-> ConfiguracionSintetica
+ConfiguracionSintetica -[hidden]down-> PredictorEstadoGRU
+PredictorEstadoGRU -[hidden]right-> ConfiguracionEstado
+ConfiguracionEstado -[hidden]right-> CambioEstado
 
 @enduml
 

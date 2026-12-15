@@ -4,7 +4,7 @@
 |---|---|
 | Entrega | 18/12/2026, 14:00 |
 | Diseño de partida | Repo de P1 `IS-P1-G03`: `UML/arquitectura_grupo3.puml` |
-| Estado | Código de las 19 clases de P1 (40 en P2) e interfaz web; 283 tests (281 aprobados, 2 "no aplica") |
+| Estado | Código de las 19 clases de P1 (40 en P2) e interfaz web; 305 tests (303 aprobados, 2 "no aplica"); cobertura del 98 % |
 
 ---
 
@@ -24,7 +24,7 @@
 | Configuración | Valores por defecto. Esta herramienta no permite configurar la temperatura |
 | Entrada | Enunciado de P2, PDF de P1 (anexo con el caso de estudio) y diseño UML de P1 |
 | Revisión humana | Cada cifra se comprueba con un script y cada clase con tests |
-| Capturas de pantalla | ❌ Pendiente: añadir una por bloque |
+| Capturas de pantalla | ❌ Pendiente: 6 capturas en `docs/capturas/ia/`, una por bloque (prompts 1, 5, 10, 13, 22 y 23 de la tabla 0.1) |
 
 #### 0.1 Prompts
 
@@ -52,6 +52,7 @@
 | 20 | "prueba q todo esta bien y el trabajo este 100% listo para subirse. revisa la documentacion y dime si esta todo documentado y justificado" | Prueba en una copia limpia (tests, datos y gráficas idénticos) y correcciones de la memoria |
 | 21 | "mi profe nos acaba de mandar esto, lo estamos haciendo bien o tenemos cosas q cambiar?" (con el correo del profesor del 14/12) | Comparación punto por punto: faltaban la gráfica de cambios de estado y las relaciones del UML |
 | 22 | "Pues entonces ponte a trabajar con el punto 1, 2 y 5 y vamos a seguir la propuesta esta que me has dado. David no está disponible ahora, entonces quiero que lo hagamos todos nosotros." | Predicción del estado con TDD (sección 8.6), gráficas 5 y 6, relaciones del UML y constructores en el `.puml` (sección 4) |
+| 23 | "las pruebas del tester son las mismas que las de los desarrolladores, ¿no? [...] dime por qué son distintas las pruebas del tester de nosotros y simplemente pues nada, pues hazlas" | Pruebas de validación por requisito y medida de la cobertura (sección 5.4) |
 
 ---
 
@@ -282,6 +283,7 @@ Se ha seguido **TDD**: en cada clase se escribió primero el test, se vio fallar
 | API REST | Al menos 6 casos por ruta: éxito, sin permiso (401/403), datos mal (400), no existe (404), fallo interno (500) y el caso más arriesgado | `test_api.py` |
 | Extremo a extremo | Arrancar el servidor, cargar, procesar y ver la gráfica | `test_servidor.py` y sección 9 |
 | Calidad del modelo | Aciertos y falsas alarmas con datos que el modelo no ha visto | Sección 8.3 |
+| Validación (rol de tester) | Que se cumple cada requisito de P1, probando el sistema desde fuera | Sección 5.4 |
 
 #### 5.2 Tests por archivo
 
@@ -305,7 +307,8 @@ Se ha seguido **TDD**: en cada clase se escribió primero el test, se vio fallar
 | `test_interfaz_web.py` (Dev A) | La página, el estilo y el JavaScript se sirven; la API sigue pidiendo token; no se puede salir de la carpeta web | 9 | ✅ 9 |
 | `test_estado.py` | La etiqueta es el estado en t + 30 s; el modelo nunca ve lecturas futuras; anticipa la salida cuando se recupera R2; un acierto anterior al cambio previo no cuenta | 18 | ✅ 18 |
 | `test_relaciones_uml.py` | Reconoce composición, agregación, asociación, dependencia, realización y herencia; ignora las flechas ocultas; en el diseño real no se elimina ninguna relación de P1 | 6 | ✅ 6 |
-| **Total** | | **283** | **✅ 281 · ⏭️ 2 · ❌ 0** |
+| `test_validacion_requisitos.py` (tester) | Cada requisito de P1 desde la API, con el CSV y el modelo reales, y el servidor arrancado en otro proceso (sección 5.4) | 22 | ✅ 22 |
+| **Total** | | **305** | **✅ 303 · ⏭️ 2 · ❌ 0** |
 
 **Los 2 tests omitidos (⏭️)** son casos que no aplican, y se dejan escritos para que conste que se pensaron:
 - `procesamiento_400`: la ruta de procesar no recibe datos, así que no puede recibir datos erróneos.
@@ -317,11 +320,55 @@ Se ha seguido **TDD**: en cada clase se escribió primero el test, se vio fallar
 |---|---|
 | Fecha | 14/12/2026 |
 | Comando | `.venv\Scripts\python -m pytest -q` |
-| Resultado | **281 aprobados, 2 omitidos, 0 fallidos** |
-| Duración | 62 s |
+| Resultado | **303 aprobados, 2 omitidos, 0 fallidos** |
+| Duración | 220 s con la medida de cobertura |
+| Cobertura | **98 %** del código de `sistema_ferroviario/` (1.374 líneas; 32 sin ejecutar) |
 | Avisos | 1, de la librería Starlette (versión de `httpx`). No afecta a los resultados |
 
 Los fallos que aparecieron durante el desarrollo y cómo se resolvieron están en la sección 10.
+
+#### 5.4 Pruebas de validación (rol de tester)
+
+**En qué se diferencian de las de los desarrolladores:**
+
+| | Pruebas de los desarrolladores (5.2) | Pruebas de validación |
+|---|---|---|
+| Qué comprueban | Que cada clase hace lo que se programó | Que el sistema cumple los **requisitos de P1** |
+| Cómo | Por dentro: llaman a cada clase, con dobles de prueba | Por fuera: solo usan la API HTTP, como un usuario |
+| Datos | Pequeños, hechos para cada caso | El CSV real completo, el modelo entrenado real y casos límite |
+| Cuándo se escriben | Antes del código (TDD) | Después, sobre el sistema terminado |
+
+**Un requisito, una prueba al menos** (`tests/test_validacion_requisitos.py`):
+
+| Requisito | Qué se prueba | Resultado |
+|---|---|---|
+| RF1, RF1.1 | Con el CSV real se registran 267 saltos, 2 bloqueos y 24 predicciones de la GRU; procesar dos veces no duplica | ✅ |
+| RF1.2 | Solo se aceptan los 2 tipos de incidencia; un tercero da 400 | ✅ |
+| RF1.3 | 151 s sin datos es un bloqueo; el silencio normal de 60 s no | ✅ |
+| RF1.4 | Un cambio de 0,5 V es salto; uno de 0,45 V no | ✅ |
+| RF1.5 | La aplicación web se abre desde el servidor | ✅ |
+| RF2 | Se leen las 138.450 mediciones del CSV real; un CSV vacío o con otro formato da 400 | ✅ |
+| RF2.1 | Cada dato conserva la hora con milisegundos | ✅ |
+| RF2.2 | El estado solo es ocupado o libre; un `status` distinto de 0 o 1 da 400 | ✅ |
+| RF3, RF3.1 | Dispositivos a 200 o 500 m se aceptan; a 300 m el servidor no arranca | ✅ |
+| RF3.2 | Un identificador que no existe da 404 | ✅ |
+| RF4.1 | Un usuario publica una incidencia y aparece en la gráfica como manual | ✅ |
+| RF4.2 | Un gestor se suscribe (201); un usuario no puede (403) | ✅ |
+| RF5.1, RF5.2, RF5.3 | La gráfica trae hora, estado y voltajes de un solo minuto, y muestra el bloqueo real del 22/04 | ✅ |
+| RD1 | API REST con JSON; sin token da 401 | ✅ |
+| Servidor real | Se arranca en otro proceso, responde por HTTP y carga el CSV real | ✅ |
+
+**Diferencias con los requisitos de P1, ya justificadas:** el bloqueo se detecta a los 90 s y no a los 2 minutos (D11), y la hora usa fecha completa en UTC en vez de `HH:MM:SS:MS` (D2). La prueba de RF1.3 usa un silencio de más de 2 minutos, que cumple las dos cosas.
+
+**Cobertura:** las 305 pruebas ejecutan el 98 % del código. Las 32 líneas sin ejecutar son de 2 tipos:
+- comprobaciones de errores muy raros, como un CSV con un `status` sin voltajes o pasar un objeto del tipo equivocado;
+- el arranque del servidor (`main`). Sí se ejecuta en la prueba del servidor real, pero en otro proceso, y la herramienta de cobertura no lo mide.
+
+```powershell
+.venv\Scripts\python -m pytest -q --cov=sistema_ferroviario
+```
+
+**Resultado:** 22 de 22. No se encontró ningún fallo del código. Los 2 fallos que salieron al escribirlas eran del propio test (fallos 16 y 17 de la sección 10).
 
 Estructura:
 
@@ -634,6 +681,8 @@ Variables opcionales: `SF_MODELO`, `SF_DIRECTORIO_DATOS`, `SF_DISPOSITIVOS`, `SF
 | 13 | La GRU del estado acertaba lo mismo que "seguirá igual" | El 99,9 % de las muestras repite el estado actual: copiarlo era lo más fácil | D22: las muestras con cambio pesan 8 veces más |
 | 14 | Se contaban como anticipados cambios del 22/04 que no lo eran | Hay cambios separados por 1 s: una predicción hecha antes del cambio anterior "acertaba" por casualidad | Solo cuentan las consultas posteriores al cambio anterior, con su test |
 | 15 | La gráfica 5 decía que la salida se predecía 132 s antes | Medía desde el retraso de la llegada, no desde la bajada de la línea azul | Se mide sobre las líneas que se dibujan |
+| 16 | Validación de RF1.4: esperaba 1 salto y salieron 2 | El voltaje baja 0,5 V y luego vuelve a subir 0,5 V: son 2 saltos. El sistema estaba bien | Se corrigió lo que esperaba el test |
+| 17 | Validación de RF1.3: no encontraba el bloqueo | Lo buscaba en el minuto en que vuelven los datos, pero se registra en el minuto en que empieza el silencio | Se busca en todos los minutos de la prueba |
 
 ---
 
@@ -657,8 +706,8 @@ Tiene que reflejar todo lo de la sección 4. Al arquitecto se le envió por corr
 | Documentar su parte y sus prompts en esta memoria | Arquitecto | ❌ |
 | Interfaz web de la gráfica | Dev A | ✅ Implementada y verificada; capturas en `docs/capturas/` |
 | Avisar a los gestores suscritos (Observer) | Dev A | Opcional |
-| Pruebas independientes (cobertura, casos límite, servidor real) | Tester | ❌ |
-| Segunda versión con lo que encuentre el tester | Desarrolladores | ❌ |
+| Pruebas independientes (cobertura, casos límite, servidor real) | Tester | ✅ Sección 5.4: 22 pruebas y 98 % de cobertura |
+| Segunda versión con lo que encuentre el tester | Desarrolladores | ✅ La validación no encontró fallos del código. La segunda versión añadió la predicción del estado y el UML final |
 | Capturas del uso de la IA | Dev B | ❌ |
 | PowerPoint | Todos | ❌ |
 | Zip `IS-P2-G03` (PowerPoint + código), antes del 18/12 a las 14:00 | Todos | ❌ |

@@ -24,7 +24,7 @@
 | Configuración | Valores por defecto. Esta herramienta no permite configurar la temperatura |
 | Entrada | Enunciado de P2, PDF de P1 (anexo con el caso de estudio) y diseño UML de P1 |
 | Revisión humana | Cada cifra se comprueba con un script y cada clase con tests |
-| Capturas de pantalla | ❌ Pendiente: 6 capturas en `docs/capturas/ia/`, una por bloque (prompts 1, 5, 10, 13, 22 y 23 de la tabla 0.1) |
+| Prompts y resultados | Literales en la tabla 0.1, con lo que se obtuvo de cada uno |
 
 #### 0.1 Prompts
 
@@ -237,10 +237,10 @@ Se comparan las relaciones del diagrama de clases de P1 (copia en `UML/P1/`) y d
 | | Relaciones |
 |---|---|
 | P1 | 30 |
-| P2 | 56 |
+| P2 | 55 |
 | Eliminadas | **0** |
 | Cambiadas | **5** |
-| Nuevas | **26** |
+| Nuevas | **25** |
 | Iguales | 25 |
 
 **Cambiadas** (mismas clases, otro significado):
@@ -318,7 +318,7 @@ Se ha seguido **TDD**: en cada clase se escribió primero el test, se vio fallar
 
 | Campo | Valor |
 |---|---|
-| Fecha | 14/12/2026 |
+| Fecha | 15/12/2026 |
 | Comando | `.venv\Scripts\python -m pytest -q` |
 | Resultado | **303 aprobados, 2 omitidos, 0 fallidos** |
 | Duración | 220 s con la medida de cobertura |

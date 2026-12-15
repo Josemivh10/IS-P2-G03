@@ -700,10 +700,10 @@ Tiene que reflejar todo lo de la sección 4. Al arquitecto se le envió por corr
 |---|---|---|
 | Código de las 4 capas, ML e integración | Dev B | ✅ |
 | Tests (274 de Dev B; 283 con los de Dev A) y fallos documentados | Dev B | ✅ |
-| Actualizar el UML (`.puml` y `.mdj`) e imágenes | Arquitecto | ✅ Revisado contra el código |
-| Añadir al `.puml` las clases del estado, los constructores y las relaciones (sección 4.1) | Dev B (el arquitecto no estaba disponible) | ✅ `.puml` e imágenes de `UML/diagramas/` (PlantUML 1.2026.10, la misma versión que usó el arquitecto); ❌ `.mdj` de StarUML |
+| Actualizar el UML (`.puml` y `.mdj`) e imágenes | Arquitecto | ✅ Revisado contra el código (`.puml`, `.mdj` e imágenes) |
+| Añadir al `.puml` las clases del estado, los constructores y las relaciones (sección 4.1) | Dev B (el arquitecto no estaba disponible) | ✅ `.puml` e imágenes de `UML/diagramas/` (PlantUML 1.2026.10, la misma versión que usó el arquitecto); ✅ `.mdj` de StarUML (actualizado por el arquitecto) |
 | Explicar el rediseño en el PowerPoint | Arquitecto | ❌ |
-| Documentar su parte y sus prompts en esta memoria | Arquitecto | ❌ |
+| Documentar su parte y sus prompts en esta memoria | Arquitecto | ✅ |
 | Interfaz web de la gráfica | Dev A | ✅ Implementada y verificada; capturas en `docs/capturas/` |
 | Avisar a los gestores suscritos (Observer) | Dev A | Opcional |
 | Pruebas independientes (cobertura, casos límite, servidor real) | Tester | ✅ Sección 5.4: 22 pruebas y 98 % de cobertura |
@@ -916,3 +916,429 @@ del PowerPoint.
 | Elegir la hora local y enviar UTC | Se elige una hora familiar. UTC da a la API una referencia común para el mismo instante. |
 | Actualizar cada 60 s | Permite revisar la ventana de un minuto sin recargar la página. Se puede desactivar para consultar a mano. |
 | Línea continua para incidencias y discontinua para predicciones | El trazo separa los hechos registrados de las previsiones, incluso si comparten color. |
+
+---
+
+## Parte del arquitecto (David)
+
+| Campo | Valor |
+|---|---|
+| Responsable | David, arquitecto software |
+| Aportación | Actualización del diseño UML (`.puml` y `.mdj`), diagramas regenerados y revisión frente al código |
+
+### 13. Diseño UML
+
+#### 13.1 Qué se ha actualizado
+
+El diseño de P1 se actualizó para coincidir con la implementación final de P2, tanto en PlantUML ([`UML/arquitectura_grupo3.puml`](../UML/arquitectura_grupo3.puml)) como en StarUML ([`UML/arquitectura_grupo3.mdj`](../UML/arquitectura_grupo3.mdj)):
+
+- **Diagrama de paquetes** ([`UML/diagramas/diagrama_paquetes.png`](../UML/diagramas/diagrama_paquetes.png)): añade el paquete *Autenticación* (`Autenticador`, `Credencial`, `Rol`) y `RutaNoPermitida` en Presentación, las excepciones de Aplicación y Dominio, `Canal` en Dominio y la división de Infraestructura en *Lectura CSV*, *Machine Learning* y *Entrenamiento (offline)*, junto con las notas de FastAPI y del arranque en `servidor.py`.
+- **Diagrama de clases** ([`UML/diagramas/diagrama_clases.png`](../UML/diagramas/diagrama_clases.png)): pasa de 19 a **40 clases** (más los 2 actores) y de 30 a **55 relaciones**. Incorpora los 2 receptores y canales del CSV, fechas en `DateTime` UTC, constructores en servicios y tipos de datos, las 5 excepciones con su `mensaje` y constructor, el módulo de ML (`ComponenteMachineLearning`, `Predictor`, `ClasificadorGRU` y tipos de apoyo) y el paquete offline (`ClasificadorLogistico`, `ConfiguracionSintetica`, `PredictorEstadoGRU`, `ConfiguracionEstado` y `CambioEstado`).
+- **Diagrama de secuencia 1 — ingesta CSV y análisis ML** ([`UML/diagramas/diagrama_secuencia_ingesta_ml.png`](../UML/diagramas/diagrama_secuencia_ingesta_ml.png)): añade la autenticación por token Bearer y `resolverRuta()`, busca el dispositivo antes de leer el CSV, separa el procesamiento ML en su propia petición (`POST /dispositivos/TTC_4/procesamiento`) omitiendo ids ya registrados y resume los códigos HTTP de error (400, 401 y 404).
+- **Diagrama de secuencia 2 — consulta de la gráfica** ([`UML/diagramas/diagrama_secuencia_visualizacion.png`](../UML/diagramas/diagrama_secuencia_visualizacion.png)): añade autenticación, el parámetro `minuto` opcional, el caso `SinMediciones` (404), la respuesta JSON, elimina el método inexistente `agruparPorMinuto()` y corrige la errata `deactivate DispVis` → `deactivate DispVia`.
+
+#### 13.2 Cómo se comprobó
+
+- Se contrastó cada clase, atributo, método, excepción y relación del `.puml` directamente con el código de `sistema_ferroviario/`.
+- Se comprobó el orden real de ejecución de los dos diagramas de secuencia frente a `servicio_adquisicion_datos.py`, `servicio_incidencias.py` y `servicio_visualizacion.py`.
+- Los 4 diagramas de `UML/arquitectura_grupo3.puml` compilaron sin errores ni recortes con PlantUML 1.2026.10 (PNG y SVG) y se verificó con `tests/test_relaciones_uml.py` que no se elimina ninguna de las 30 relaciones de P1.
+- El 14/12, Dev B añadió al `.puml` las 3 clases de predicción del estado (`PredictorEstadoGRU`, `ConfiguracionEstado`, `CambioEstado`), los constructores de los 5 `<<dataType>>` que faltaban y `+ mensaje: String` con constructor en las 5 excepciones, y regeneró las imágenes. El arquitecto revisó esos cambios frente a `estado.py` y el resto del código y los pasó al modelo de StarUML (`UML/arquitectura_grupo3.mdj`), comprobando que contiene las mismas 40 clases, sus atributos y métodos, las 55 relaciones y que los 4 diagramas se exportan sin errores desde StarUML.
+
+#### 13.3 Justificación
+
+El enunciado penaliza que el código no coincida con el diseño, por lo que era imprescindible actualizar el UML de P1 para reflejar los datos reales, la seguridad y el módulo de ML. El listado completo de clases y relaciones nuevas, eliminadas y cambiadas está en las **secciones 4 y 4.1**.
+
+Además de los cambios ya recogidos en la sección 4, en la revisión arquitectónica se tomaron estas decisiones de modelado:
+
+| Decisión | Por qué |
+|---|---|
+| Colocar la comprobación de `minuto` y `SinMediciones` antes de pedir incidencias y predicciones (secuencia 2) | En `servicio_visualizacion.py`, si no hay mediciones se corta en ese punto sin consultar incidencias ni predicciones; el diagrama sigue el flujo real. |
+| Separar `Entrenamiento (offline)` con dependencia unidireccional | Sus clases implementan `Predictor` o usan `ConjuntoVentanas`, pero ninguna clase del servidor depende de ellas. Así queda claro qué forma parte de producción y qué es solo experimentación. |
+| Mantener los `getX()` de P1 con nota de inmutabilidad | Conserva la continuidad con el diseño de P1 y aclara que en Python son propiedades de solo lectura y objetos inmutables (`frozen`) salvo `DispositivoVia`, `ViaFerroviaria` y `Suscripcion`. |
+| Cambiar `crea` por `asocia` / `registra` en los servicios de aplicación | Quien instancia `MedicionElectrica` es `AdaptadorLecturaCSV` y quien instancia `PrediccionIncidencia` es `ComponenteMachineLearning`; los servicios solo las asocian o registran. |
+| Compactar la disposición en PlantUML y organizar por capas el `.mdj` | Evita que PlantUML recorte las imágenes por encima de 4096 px de ancho y mantiene legibles las 40 clases y 55 relaciones sin solapes. |
+
+#### 13.4 Uso de IA generativa (punto 4 del enunciado)
+
+| Campo | Valor |
+|---|---|
+| Herramienta | Antigravity CLI |
+| Modelo | Gemini (modos Orchestrator y Gemini 4 en Antigravity) |
+| Configuración | Valores por defecto. Esta herramienta no permite configurar la temperatura. |
+| Entrada | Sí: enunciado de la práctica, diseño UML de P1 (`IS-P1-G03/UML/arquitectura_grupo3.puml` y `.mdj`) y código de `IS-P2-G03` (`sistema_ferroviario/`). |
+| Revisión humana | Comprobación de todas las clases, métodos, relaciones y secuencias frente al código, revisión de las discrepancias detectadas y validación visual de los 4 diagramas en PlantUML y StarUML antes de subirlos. |
+| Capturas del uso de la IA | Pendientes de incorporar. |
+
+##### 13.4.1 Prompts
+
+| # | Prompt (literal) | Resultado |
+|---|---|---|
+| 1 | Prompt recibido por correo para actualizar el UML de P1 al código de P2 (texto completo abajo) | Actualización de los 4 diagramas en `.puml`, tabla de rediseño y detección de discrepancias frente al código |
+| 2 | `"haz comit de los cambios al repositorio IS..."` *(respuestas de confirmación: `IS-P1-G03`, `.puml` + PNG/SVG, commit y push)* | Commit `dffd82e` y push en `IS-P1-G03` con `.puml` y las 8 imágenes regeneradas |
+| 3 | `"necesito q hagas un commit con este contenido a ~/Estudios/Universidad/Software/IS-P2-G03"` | Commit local en `IS-P2-G03` con `UML/arquitectura_grupo3.puml` y `UML/diagramas/` |
+| 4 | `"haz el push"` | Rebase limpio sobre `origin/main` y push (`adfa96f`) en `IS-P2-G03` |
+| 5 | Prompt para sincronizar el `.mdj` de StarUML y redactar la sección 13 de esta memoria (texto completo abajo) | Modelo `UML/arquitectura_grupo3.mdj` con las 40 clases y 55 relaciones verificado con StarUML, actualización de la sección 11.2 y redacción de esta sección 13 |
+
+<details>
+<summary>Prompt 1 literal</summary>
+
+```text
+Prompt para la IA del arquitecto: actualizar el UML de P1 al código de P2
+
+    Cómo usarlo: copia todo lo que hay debajo de la línea en la IA. Adjunta también el fichero UML/arquitectura_grupo3.puml del repo de P1 (IS-P1-G03, rama main). Si la IA puede leer el repo de P2 (IS-P2-G03), dale acceso: en caso de duda, manda el código.
+
+Tu tarea
+
+Eres el arquitecto software del grupo 3 de la práctica 2 de Ingeniería del Software (URJC). En la práctica 1 diseñamos un sistema en UML (fichero arquitectura_grupo3.puml, adjunto). En la práctica 2 lo hemos implementado en Python y, al implementarlo, el diseño ha cambiado. El enunciado penaliza que el código no corresponda al diseño. Tu trabajo es actualizar el .puml para que coincida al 100 % con el código.
+
+Reglas:
+
+    El código manda. No inventes clases, atributos, métodos ni relaciones que no estén en este prompt. Si algo del .puml de P1 no aparece aquí como cambio, déjalo igual.
+    Nombres en camelCase, como en P1. El código usa snake_case (procesar_fichero_csv en el código = procesarFicheroCSV en el UML). Los nombres de clases son idénticos.
+    Tipos UML de P1: String, int, double, boolean, List<X>. Para fechas usa DateTime (en el código es datetime con zona UTC). Para un parámetro opcional, nombre: Tipo [0..1].
+    Getters: en P1 hay getX(). En Python son propiedades de solo lectura u objetos inmutables (dataclass(frozen=True)). Mantén los getters de P1 y añade una nota en el diagrama de clases: "Los getX() se implementan como propiedades de solo lectura de Python; las entidades del dominio son inmutables salvo DispositivoVia, ViaFerroviaria y Suscripcion".
+    Devuelve el .puml completo (los 4 diagramas: paquetes, clases, secuencia 1 y secuencia 2). Después, una tabla con cada cambio aplicado y su motivo. Esa tabla va a la presentación (apartado "rediseño").
+    Conserva el estilo de P1: skinparam, colores de capas y !pragma layout smetana.
+
+1. Diagrama de paquetes
+
+Mantén las 4 capas y los paquetes de P1. Cambios:
+
+    Capa Presentación: añade un paquete "Autenticación" con Autenticador, Credencial y Rol (enumeration). Añade RutaNoPermitida <<exception>> en "Incidencias y Suscripciones REST". Añade una nota: "API REST con FastAPI (crear_app): traduce HTTP a llamadas a los controladores y comprueba el token Bearer con Autenticador".
+    Capa Aplicación:
+        "Adquisición de Datos": añade ErrorFormatoCSV <<exception>>.
+        "Visualización Gráfica": añade SinMediciones <<exception>>.
+    Capa Dominio:
+        "Gestión de Dispositivos": añade Canal <<enumeration>> y DispositivoNoEncontrado <<exception>>.
+        "Suscripciones": añade SuscripcionNoEncontrada <<exception>>.
+    Capa Infraestructura: convierte en paquetes:
+        "Lectura CSV": AdaptadorLecturaCSV.
+        "Machine Learning": ComponenteMachineLearning, Predictor <<interface>>, ClasificadorGRU, ConfiguracionEntrenamiento, ConfiguracionVentanas, ConjuntoVentanas, SaltoEtiquetado, BloqueoEtiquetado.
+        "Entrenamiento (offline)": ClasificadorLogistico, ConfiguracionSintetica. Nota: "Solo se usan para entrenar y comparar modelos (scripts de analisis/). El sistema en ejecución no depende de ellas".
+    Añade en Infraestructura una nota "servidor (arranque)": "Lee la configuración de variables de entorno (SF_TOKENS, SF_MODELO, SF_DIRECTORIO_DATOS, SF_DISPOSITIVOS), carga el modelo entrenado y monta las 4 capas".
+    Relaciones que se mantienen: Presentación ..> Aplicación, Aplicación ..> Dominio, AdaptadorLecturaCSV ..|> ILectorCSV, ComponenteMachineLearning ..|> IModuloMachineLearning. Añade: paquete "Machine Learning" ..> Dominio (usa MedicionElectrica, Incidencia, PrediccionIncidencia).
+
+2. Diagrama de clases: estado final exacto
+
+Cambia el título a "Diagrama de Clases - Diseño actualizado en P2 (Grupo 3)".
+2.1 Dominio
+
+MedicionElectrica (cambia):
+
+- hora: DateTime
+- canal: Canal
+- voltajeReceptor1: double
+- voltajeReceptor2: double
+- estado: EstadoOcupacion
++ getHora(): DateTime
++ getCanal(): Canal
++ getVoltajeReceptor1(): double
++ getVoltajeReceptor2(): double
++ getEstado(): EstadoOcupacion
+
+Se elimina voltaje: double y getVoltaje(). Motivo: cada lectura del CSV real trae dos voltajes (receptor 1 y 2) y un canal (a o b).
+
+Canal (nueva) <<enumeration>>: A = "a", B = "b". Relación: MedicionElectrica --> "1" Canal : canal.
+
+EstadoOcupacion: sin cambios (OCUPADO = 0, LIBRE = 1).
+
+TipoIncidencia: mismos valores. Añade + {static} desdeTexto(texto: String): TipoIncidencia. Lanza un error si el texto no es un tipo válido. Ignora mayúsculas y espacios.
+
+Incidencia:
+
+    timestamp: DateTime; getTimestamp(): DateTime.
+    idUsuarioPublicador: String [0..1]; getIdUsuarioPublicador(): String [0..1]. Es nulo si la detecta el ML y tiene valor si la publica un usuario.
+    El resto, igual. esPublicacionManual() devuelve true si idUsuarioPublicador no es nulo.
+
+PrediccionIncidencia: timestampPrediccion: DateTime; getTimestampPrediccion(): DateTime. Es el instante del aviso: la incidencia se espera en los 120 s siguientes.
+
+Suscripcion: sin cambios.
+
+DispositivoVia: mismos métodos. Añade una nota: "posicionMetros ≥ 0. registrarIncidencia/registrarPrediccion rechazan un id ya registrado".
+
+ViaFerroviaria: mismos métodos. Cambios:
+
+    Mueve la nota RF3.1 de DispositivoVia a ViaFerroviaria.agregarDispositivo(), porque es la vía quien la comprueba: "{distancia entre dispositivos consecutivos ∈ {200, 500} m (RF3.1); id de dispositivo único}".
+    buscarDispositivo() lanza DispositivoNoEncontrado.
+
+Excepciones nuevas del dominio (<<exception>>): DispositivoNoEncontrado (ViaFerroviaria ..> DispositivoNoEncontrado : <<throws>>) y SuscripcionNoEncontrada.
+2.2 Aplicación
+
+ILectorCSV: sin cambios en la firma. Añade ILectorCSV ..> ErrorFormatoCSV : <<throws>>.
+
+ErrorFormatoCSV (nueva) <<exception>>: el CSV no tiene el formato esperado; indica la línea.
+
+IModuloMachineLearning: sin cambios.
+
+ServicioAdquisicionDatos:
+
+- lectorCSV: ILectorCSV
+- via: ViaFerroviaria
++ ServicioAdquisicionDatos(lectorCSV: ILectorCSV, via: ViaFerroviaria)
++ procesarFicheroCSV(idDispositivo: String, rutaFichero: String): int
+- asociarMediciones(dispositivo: DispositivoVia, mediciones: List<MedicionElectrica>): void
+
+ServicioIncidencias:
+
+- moduloML: IModuloMachineLearning
+- via: ViaFerroviaria
+- generadorIds: () -> String
+- reloj: () -> DateTime
++ ServicioIncidencias(moduloML: IModuloMachineLearning, via: ViaFerroviaria, generadorIds [0..1], reloj [0..1])
++ procesarDispositivo(idDispositivo: String): int
++ evaluarIncidencias(dispositivo: DispositivoVia): List<Incidencia>
++ generarPredicciones(dispositivo: DispositivoVia): List<PrediccionIncidencia>
++ publicarIncidenciaManual(tipo: String, descripcion: String, idUsuario: String, idDispositivo: String): String
+
+Nota en procesarDispositivo: "Registra solo las incidencias y predicciones con id nuevo: procesar dos veces no duplica. Devuelve cuántas registró".
+
+ServicioSuscripciones: añade - generadorIds: () -> String y el constructor + ServicioSuscripciones(generadorIds [0..1]). Los 4 métodos, igual. cancelarSuscripcion lanza SuscripcionNoEncontrada.
+
+ServicioVisualizacion:
+
+- via: ViaFerroviaria
++ ServicioVisualizacion(via: ViaFerroviaria)
++ generarDatosGraficaMinuto(idDispositivo: String, minuto: DateTime [0..1]): DatosGraficaMinuto
+
+Si no se indica minuto, usa el minuto de la última medición. Lanza SinMediciones si no hay mediciones y no se ha indicado minuto. Relación: ServicioVisualizacion ..> SinMediciones : <<throws>>.
+
+DatosGraficaMinuto <<dataType>> (cambia entero):
+
++ minutoReferencia: DateTime
++ horas: List<DateTime>
++ canales: List<Canal>
++ voltajesReceptor1: List<double>
++ voltajesReceptor2: List<double>
++ estadosOcupacion: List<EstadoOcupacion>
++ incidencias: List<Incidencia>
++ predicciones: List<PrediccionIncidencia>
+
+Se elimina voltajes: List<Double>. Nota: "Inmutable. Las 5 listas de mediciones tienen la misma longitud".
+
+SinMediciones (nueva) <<exception>>.
+2.3 Presentación
+
+IncidenciasController:
+
+- servicioAdquisicion: ServicioAdquisicionDatos
+- servicioIncidencias: ServicioIncidencias
+- servicioSuscripciones: ServicioSuscripciones
+- directorioDatos: String
++ IncidenciasController(servicioAdquisicion, servicioIncidencias, servicioSuscripciones, directorioDatos: String)
++ cargarDatosCSV(idDispositivo: String, rutaFichero: String): int
++ procesarDispositivo(idDispositivo: String): int
++ publicarIncidencia(tipo: String, descripcion: String, idUsuario: String, idDispositivo: String): String
++ suscribirGestor(idGestor: String, tipoIncidencia: String): String
+- resolverRuta(rutaFichero: String): String
+
+Las firmas de publicarIncidencia y suscribirGestor no cambian. Lo que cambia es de dónde sale el id: la API REST lo toma del token (Credencial.idUsuario), no del cuerpo de la petición. Añade IncidenciasController ..> RutaNoPermitida : <<throws>> y una nota: "resolverRuta rechaza rutas fuera de directorioDatos (.. o rutas absolutas)".
+
+RutaNoPermitida (nueva) <<exception>>.
+
+VisualizacionController:
+
+- servicioVisualizacion: ServicioVisualizacion
++ VisualizacionController(servicioVisualizacion: ServicioVisualizacion)
++ obtenerDatosGrafica(idDispositivo: String, minuto: DateTime [0..1]): Map<String, Object>
+
+Ahora devuelve el JSON de DatosGraficaMinuto (un diccionario), no el objeto.
+
+Rol (nueva) <<enumeration>>: USUARIO = "usuario", GESTOR = "gestor".
+
+Credencial (nueva) <<dataType>>: + idUsuario: String, + rol: Rol.
+
+Autenticador (nueva):
+
+- tokens: Map<String, Credencial>
++ Autenticador(tokens: Map<String, Credencial>)
++ autenticar(token: String [0..1]): Credencial [0..1]
+
+Relaciones: Autenticador "1" o-- "0..*" Credencial, Credencial --> "1" Rol.
+
+Actores (cambia):
+
+    Usuario ..> Autenticador : se identifica (token Bearer) y Gestor ..> Autenticador : se identifica (token Bearer).
+    Las flechas a los controladores se mantienen con el texto de P1 y la etiqueta "(HTTP/REST, con token)".
+    Nota de permisos: "Sin token válido: 401. suscribirGestor solo para rol GESTOR: 403. Las demás rutas, cualquier rol".
+
+2.4 Infraestructura
+
+AdaptadorLecturaCSV <<component>>: + leerMediciones(rutaFichero: String): List<MedicionElectrica>. Realiza ILectorCSV. ..> ErrorFormatoCSV : <<throws>>. Nota: "Agrupa las filas del CSV de InfluxDB (status, voltageReceiver1, voltageReceiver2) en una MedicionElectrica por instante y canal".
+
+ComponenteMachineLearning <<component>> (realiza IModuloMachineLearning):
+
+- predictor: Predictor
+- umbrales: Map<String, double>
+- configVentanas: ConfiguracionVentanas
++ ComponenteMachineLearning(predictor: Predictor, umbrales: Map<String, double>, configVentanas: ConfiguracionVentanas)
++ detectarIncidencias(mediciones: List<MedicionElectrica>): List<Incidencia>
++ predecirIncidencias(mediciones: List<MedicionElectrica>): List<PrediccionIncidencia>
++ guardar(ruta: String, version: int = 1): void
++ {static} cargar(ruta: String): ComponenteMachineLearning
+
+umbrales usa como clave el nombre del tipo ("SALTO_FRECUENCIA", "BLOQUEO_PROLONGADO"). cargar lanza un error si el fichero no existe o si su versión no es la esperada. Notas:
+
+    detectarIncidencias: "Reglas exactas: salto si |ΔV| ≥ 0,5 V entre lecturas consecutivas del mismo canal y receptor; bloqueo si pasan más de 90 s sin datos".
+    predecirIncidencias: "Cada 10 s toma las últimas 40 lecturas y pregunta a la GRU si habrá incidencia en los próximos 120 s. Las alertas seguidas de un mismo tipo forman una sola predicción".
+    "Los ids son deterministas (tipo + hora): procesar dos veces no duplica".
+
+Relaciones: ComponenteMachineLearning --> "1" Predictor, --> "1" ConfiguracionVentanas, ..> SaltoEtiquetado : usa, ..> BloqueoEtiquetado : usa, ..> ConjuntoVentanas : construye, ..> Incidencia : crea, ..> PrediccionIncidencia : crea.
+
+Predictor (nueva) <<interface>>: + predecir(conjunto: ConjuntoVentanas): double[][]. Devuelve una probabilidad por muestra y tipo.
+
+ClasificadorGRU (nueva), realiza Predictor:
+
+- config: ConfiguracionEntrenamiento
++ ClasificadorGRU(config: ConfiguracionEntrenamiento [0..1])
++ entrenar(entrenamiento: ConjuntoVentanas, validacion: ConjuntoVentanas): List<Map>
++ predecir(conjunto: ConjuntoVentanas): double[][]
++ exportar(): Map
++ {static} importar(datos: Map): ClasificadorGRU
+
+Relación: ClasificadorGRU --> "1" ConfiguracionEntrenamiento. Nota: "Red GRU (PyTorch). La cabeza de saltos usa la memoria de la GRU y el silencio; la de bloqueos, solo el silencio".
+
+ConfiguracionEntrenamiento (nueva) <<dataType>>: semilla: int = 2026, oculto: int = 32, epocas: int = 30, tamanoLote: int = 512, tasaAprendizaje: double = 0.001, paciencia: int = 5.
+
+ConfiguracionVentanas (nueva) <<dataType>>: pasoS: double = 10, lecturasVentana: int = 40, horizonteS: double = 120.
+
+ConjuntoVentanas (nueva) <<dataType>>:
+
++ lecturas: double[][]
++ fin: int[]
++ silencioS: double[]
++ instantes: DateTime[]
++ etiquetas: int[][]
++ lecturasVentana: int
++ ventanas(indices: int[]): double[][][]
++ matrizPlana(): double[][]
++ subconjunto(mascara: boolean[]): ConjuntoVentanas
+
+SaltoEtiquetado (nueva) <<dataType>>: hora: DateTime, canal: Canal, receptor: int, voltajeAnterior: double, voltajeNuevo: double, coincideCambioEstado: boolean, + deltaV(): double.
+
+BloqueoEtiquetado (nueva) <<dataType>>: desde: DateTime, hasta: DateTime, + duracionS(): double. Restricción {hasta ≥ desde}.
+
+Paquete "Entrenamiento (offline)", sin relaciones con el sistema en ejecución:
+
+    ClasificadorLogistico, realiza Predictor: + ClasificadorLogistico(semilla: int = 2026, valoresC: List<double>), + entrenar(entrenamiento: ConjuntoVentanas, validacion: ConjuntoVentanas [0..1]): void, + predecir(conjunto: ConjuntoVentanas): double[][]. Nota: "Modelo de referencia con el que se comparó la GRU".
+    ConfiguracionSintetica <<dataType>>: semilla: int = 2026, bloqueosEntrenamiento: int = 30, bloqueosPrueba: int = 8, episodiosEntrenamiento: int = 8, episodiosPrueba: int = 8, fraccionEntrenamiento: double = 0.8, margenCorte: Duration = 2 h. Nota: "Configura el generador de datos sintéticos: borra ráfagas (bloqueos) y copia episodios reales de saltos".
+
+No pongas en el diagrama las clases privadas del código (empiezan por _: _Fila, _RedGRU, _Normalizador, _Grupo, _Lectura, _Episodio, _Planificador). Tampoco las peticiones de la API (PeticionCarga, PeticionIncidencia, PeticionSuscripcion).
+3. Diagrama de secuencia 1 (carga de CSV y análisis ML)
+
+Cambia el orden y los pasos para que coincidan con el código:
+
+Parte 1, carga:
+
+    Usuario -> IncidenciasController : cargarDatosCSV("TTC_4", "TTC_4.csv"). Antes, el Usuario pasa por la API con su token. Pon un note o un paso Autenticador.autenticar(token).
+    IncidenciasController -> IncidenciasController : resolverRuta(rutaFichero).
+    IncidenciasController -> ServicioAdquisicionDatos : procesarFicheroCSV(id, ruta).
+    Primero ServicioAdquisicionDatos -> ViaFerroviaria : buscarDispositivo(id) y después -> ILectorCSV : leerMediciones(ruta). En P1 estaba al revés. Motivo: si el dispositivo no existe, no se lee un fichero de 415.000 líneas.
+    asociarMediciones con el bucle agregarMedicion, igual que en P1.
+    Devuelve numeroMediciones. Respuesta separada: IncidenciasController --> Usuario : 200 OK {mediciones_cargadas}.
+
+Parte 2, análisis. Es otra petición (POST /dispositivos/{id}/procesamiento), no la continuación de la carga:
+
+    Usuario -> IncidenciasController : procesarDispositivo("TTC_4").
+    -> ServicioIncidencias : procesarDispositivo(id).
+    ServicioIncidencias -> ViaFerroviaria : buscarDispositivo(id).
+    ServicioIncidencias -> ServicioIncidencias : evaluarIncidencias(dispositivo). Dentro: DispositivoVia.obtenerMediciones() y luego IModuloMachineLearning.detectarIncidencias(mediciones).
+    ServicioIncidencias -> ServicioIncidencias : generarPredicciones(dispositivo). Dentro: obtenerMediciones() y luego predecirIncidencias(mediciones).
+    DispositivoVia.obtenerIncidencias() y obtenerPredicciones() para saber qué ids ya están registrados.
+    loop por cada incidencia nueva: registrarIncidencia. loop por cada predicción nueva: registrarPrediccion.
+    Devuelve totalNuevas. Después, IncidenciasController --> Usuario : 200 OK {registradas}.
+
+Añade un alt o una nota de errores: dispositivo inexistente → 404; fichero inexistente → 404; CSV con formato erróneo → 400; ruta fuera del directorio → 400; sin token → 401.
+4. Diagrama de secuencia 2 (consulta de la gráfica)
+
+    Usuario -> VisualizacionController : obtenerDatosGrafica("TTC_4", minuto [opcional]), con token.
+    -> ServicioVisualizacion : generarDatosGraficaMinuto(id, minuto).
+    buscarDispositivo, obtenerMediciones, obtenerIncidencias y obtenerPredicciones, igual que en P1.
+    Quita agruparPorMinuto(...): ese método no existe. Sustitúyelo por:
+        alt minuto no indicado: se usa el minuto de la última medición; si no hay mediciones, SinMediciones → 404.
+        después, una nota: "filtra mediciones, incidencias y predicciones de ese minuto y construye DatosGraficaMinuto".
+    VisualizacionController --> Usuario : 200 OK (JSON: horas, canales, voltajes R1/R2, estados, incidencias, predicciones).
+    Corrige la errata de P1: deactivate DispVis debe ser deactivate DispVia.
+
+5. Comprobación final (hazla antes de entregarme el resultado)
+
+    Las 19 clases de P1 siguen en el diagrama: VisualizacionController, IncidenciasController, ServicioAdquisicionDatos, ServicioIncidencias, ServicioSuscripciones, ServicioVisualizacion, ILectorCSV, IModuloMachineLearning, DatosGraficaMinuto, ViaFerroviaria, DispositivoVia, MedicionElectrica, Incidencia, PrediccionIncidencia, Suscripcion, EstadoOcupacion, TipoIncidencia, AdaptadorLecturaCSV y ComponenteMachineLearning.
+    Están todas las nuevas:
+        excepciones: Canal, ErrorFormatoCSV, DispositivoNoEncontrado, SuscripcionNoEncontrada, SinMediciones, RutaNoPermitida;
+        autenticación: Rol, Credencial, Autenticador;
+        ML: Predictor, ClasificadorGRU, ConfiguracionEntrenamiento, ConfiguracionVentanas, ConjuntoVentanas, SaltoEtiquetado, BloqueoEtiquetado;
+        entrenamiento: ClasificadorLogistico, ConfiguracionSintetica.
+    Ya no aparece en ningún sitio voltaje: double, getVoltaje(), voltajes: List<Double> ni agruparPorMinuto.
+    Los 4 diagramas compilan en PlantUML sin errores.
+    Si algo de este prompt contradice el código del repo IS-P2-G03, avísame en vez de elegir tú.
+
+Después, el grupo regenerará las imágenes (UML/diagramas/*.png y *.svg) y actualizará el .mdj de StarUML con los mismos cambios.
+```
+
+</details>
+
+<details>
+<summary>Prompt 5 literal</summary>
+
+```text
+Trabaja en el repositorio IS-P2-G03. Antes de nada, haz `git pull`.
+
+Soy David, el arquitecto. Tengo que dejar terminadas 2 cosas para la entrega del 18/12 a las 14:00:
+A) el modelo de StarUML (`.mdj`) igual que el diseño final de P2;
+B) mi parte de la memoria (sección 13).
+
+Contexto:
+- Mi última versión del UML es mi commit `adfa96f` en este repositorio (y `dffd82e` en el de P1, IS-P1-G03, con el `.mdj`).
+- Después, el 14/12, José Miguel (Dev B) cambió `UML/arquitectura_grupo3.puml` porque yo no estaba disponible y el profesor pidió más cosas. También regeneró las imágenes de `UML/diagramas/` con PlantUML 1.2026.10, la misma versión que usé yo.
+- Para ver exactamente qué cambió: `git diff adfa96f -- UML/arquitectura_grupo3.puml`. Resumen:
+  1. 3 clases nuevas en el paquete "Entrenamiento (offline)": `PredictorEstadoGRU`, `ConfiguracionEstado` y `CambioEstado`, con sus atributos, métodos y relaciones.
+  2. Constructor en las 5 clases `<<dataType>>` que no tenían métodos: `Credencial`, `DatosGraficaMinuto`, `ConfiguracionEntrenamiento`, `ConfiguracionVentanas` y `ConfiguracionSintetica`.
+  3. Las 5 excepciones tienen ahora `+ mensaje: String` y su constructor.
+- Motivo, según el correo del profesor del 14/12: "Las clases que no contengan los atributos y métodos se dan por inválidas", y el diagrama tiene que indicar las clases y relaciones nuevas, eliminadas y cambiadas.
+
+Reglas:
+- No inventes nada. Cada clase, atributo, método y relación tiene que salir de `UML/arquitectura_grupo3.puml` o del código de `sistema_ferroviario/`.
+- Escribe en castellano, claro y sencillo. Frases cortas. Que no quede largo.
+- No cambies el `.puml` ni las imágenes: ya están bien. Si encuentras una diferencia entre el `.puml` y el código, dímelo antes de tocar nada.
+
+A) Modelo de StarUML
+
+1. Parte del `.mdj` de mi commit `dffd82e` del repositorio de P1 (`UML/arquitectura_grupo3.mdj`).
+2. Aplica en StarUML los cambios del `git diff` de arriba: las 3 clases nuevas y sus relaciones, los constructores y las excepciones. Si me dices los pasos, los hago yo a mano en StarUML.
+3. Guárdalo en ESTE repositorio como `UML/arquitectura_grupo3.mdj`.
+
+Prueba de que está bien:
+- El diagrama de clases del `.mdj` tiene las mismas 40 clases que el `.puml`, con los mismos atributos y métodos.
+- Ninguna clase se queda sin atributos ni sin métodos, salvo los enumerados (solo tienen sus valores) y los actores.
+
+B) Mi parte de la memoria, en `docs/DOCUMENTACION_PRACTICA.md`
+
+Añade una parte nueva al final, con el mismo formato que las partes de Dev B y Dev A:
+
+## Parte del arquitecto (David)
+
+Tabla inicial: Responsable | Aportación.
+
+### 13. Diseño UML
+
+1. "13.1 Qué se ha actualizado": una lista corta por diagrama (paquetes, clases, secuencia de ingesta y ML, secuencia de visualización), con lo principal que cambió y el enlace a su imagen en `UML/diagramas/` de este repositorio.
+2. "13.2 Cómo se comprobó": el diseño se revisó contra el código (las clases, los métodos y el orden de las secuencias coinciden). Di también que el 14/12 Dev B añadió al `.puml` las clases del estado, los constructores y las excepciones, y que yo los revisé y los pasé al `.mdj`.
+3. "13.3 Justificación": por qué hacía falta actualizar el diseño (el código de P2 tiene que coincidir con el UML) y las decisiones de diseño que tomé yo y que no estén ya en la sección 4. NO repitas las tablas de clases ni de relaciones: están en las secciones 4 y 4.1. Remite a ellas.
+4. "13.4 Uso de IA generativa (punto 4 del enunciado)": tabla con herramienta, modelo exacto, configuración (temperatura, si la herramienta la deja configurar), entrada (requisitos y diseño de P1, sí o no) y revisión humana. Después, "13.4.1 Prompts": tabla "# | Prompt (literal) | Resultado" con TODOS los prompts que usé, copiados literalmente, incluido este. Los prompts largos que recibí por correo se pueden poner en un desplegable `<details>`, como en la sección 12.4.1. Añade una fila "Capturas del uso de la IA" con su estado.
+5. En la sección 11.2:
+   - "Actualizar el UML (`.puml` y `.mdj`) e imágenes": pon ✅.
+   - La fila de Dev B que dice "❌ `.mdj` de StarUML": cambia ese ❌ por ✅.
+   - "Documentar su parte y sus prompts en esta memoria": pon ✅.
+
+Prueba de que está bien:
+- `git diff` solo muestra la parte nueva, las filas de la sección 11.2 y el `.mdj`.
+- Cada archivo enlazado existe en este repositorio.
+- La parte nueva es corta y se entiende sin saber programar mucho.
+
+Al terminar, enséñame el resultado. Cuando te diga que está bien, súbelo desde mi cuenta, solo con estos 2 archivos:
+1. `git pull` (por si otro compañero ha subido algo mientras tanto)
+2. `git add docs/DOCUMENTACION_PRACTICA.md UML/arquitectura_grupo3.mdj`
+3. `git commit -m "<mensaje corto en castellano>"`
+4. `git push`
+```
+
+</details>
